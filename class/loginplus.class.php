@@ -71,6 +71,24 @@ class LoginPlus {
 	public function __construct($db){$this->db = $db;}
 
 	/*****************************************************************/
+	// COULEUR CSS D'UNE CONSTANTE : UNIQUEMENT UNE COULEUR HEXADECIMALE
+	/*****************************************************************/
+	public static function cssColor($constname){
+		$color = str_replace('#', '', getDolGlobalString($constname));
+		if(preg_match('/^([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i', $color)): return '#'.$color; endif;
+		return 'unset';
+	}
+
+	/*****************************************************************/
+	// TEXTE HTML SAISI DANS LA CONFIGURATION OU MESSAGE DE CONNEXION : SANS JAVASCRIPT
+	/*****************************************************************/
+	public static function printHtml($text){
+		$text = str_replace('<!-- warning -->', '', (string) $text);
+		if(function_exists('dolPrintHTML')): return dolPrintHTML($text); endif;
+		return dol_escape_htmltag($text, 1, 1);
+	}
+
+	/*****************************************************************/
 	// TEMPLATE (PREVIEW)
 	/*****************************************************************/
 	public function preview($templatekey,$mysoc,$mask = 0){
@@ -172,8 +190,8 @@ class LoginPlus {
 				$boxside .=  '<div class="preview-boximage" style="background-image: url(\''.DOL_URL_ROOT.'/viewimage.php?modulepart=medias&file='.urlencode('loginplus/'.getDolGlobalString('LOGINPLUS_SIDEBG_IMAGEKEY')).'\');" ></div>';
 			endif;
 			$boxside .= '<div class="preview-boxtxt">';
-			$boxside .= '<div class="preview-title">'.getDolGlobalString('LOGINPLUS_TXT_TITLE').'</div class="preview-title">';
-			$boxside .= '<div class="preview-content">'.getDolGlobalString('LOGINPLUS_TXT_CONTENT').'</div>';
+			$boxside .= '<div class="preview-title">'.self::printHtml(getDolGlobalString('LOGINPLUS_TXT_TITLE')).'</div>';
+			$boxside .= '<div class="preview-content">'.self::printHtml(getDolGlobalString('LOGINPLUS_TXT_CONTENT')).'</div>';
 			$boxside .= '</div>';
 		endif;
 

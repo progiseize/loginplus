@@ -72,36 +72,36 @@ if(getDolGlobalInt('LOGINPLUS_ACTIVELOGINTPL')):
 	?>
 	<style type="text/css">
 		:root {
-			--loginplus-bg-color: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BG_COLOR')); ?>;
+			--loginplus-bg-color: <?php echo LoginPlus::cssColor('LOGINPLUS_BG_COLOR'); ?>;
 		    --loginplus-bg-imageopacity: <?php echo getDolGlobalInt('LOGINPLUS_BG_IMAGEOPACITY') / 100; ?>;
-		    --loginplus-shape-color: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_SHAPE_COLOR')); ?>;
-		    --loginplus-box-background: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_BACKGROUND')); ?>;
-		    --loginplus-box-radius: <?php echo getDolGlobalString('LOGINPLUS_BOX_RADIUS').'px'; ?>;
-		    --loginplus-box-iconcolor: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_ICONCOLOR')); ?>;
-		    --loginplus-box-labelcolor: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_LABELCOLOR')); ?>;
-		    --loginplus-box-inputcolor: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_INPUTCOLOR')); ?>;
-		    --loginplus-box-inputcolorfocus: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_INPUTCOLORFOCUS')); ?>;
-		    --loginplus-box-submitbackground: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_SUBMITBACKGROUND')); ?>;
-		    --loginplus-box-submitcolor: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_SUBMITCOLOR')); ?>;   
-		    --loginplus-box-submitbackgroundhover: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER')); ?>;   
-		    --loginplus-box-inputbackground: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_INPUTBACKGROUND')); ?>; 
+		    --loginplus-shape-color: <?php echo LoginPlus::cssColor('LOGINPLUS_SHAPE_COLOR'); ?>;
+		    --loginplus-box-background: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_BACKGROUND'); ?>;
+		    --loginplus-box-radius: <?php echo getDolGlobalInt('LOGINPLUS_BOX_RADIUS').'px'; ?>;
+		    --loginplus-box-iconcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_ICONCOLOR'); ?>;
+		    --loginplus-box-labelcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_LABELCOLOR'); ?>;
+		    --loginplus-box-inputcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_INPUTCOLOR'); ?>;
+		    --loginplus-box-inputcolorfocus: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_INPUTCOLORFOCUS'); ?>;
+		    --loginplus-box-submitbackground: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_SUBMITBACKGROUND'); ?>;
+		    --loginplus-box-submitcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_SUBMITCOLOR'); ?>;   
+		    --loginplus-box-submitbackgroundhover: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER'); ?>;   
+		    --loginplus-box-inputbackground: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_INPUTBACKGROUND'); ?>; 
 		    --loginplus-box-inputborder: <?php echo getDolGlobalInt('LOGINPLUS_BOX_INPUTBORDER').'px'; ?>;
-		    --loginplus-box-inputbordercolor: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_INPUTBORDERCOLOR')); ?>; 
-		    --loginplus-box-inputbordercolorfocus: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS')); ?>; 
-		    --loginplus-box-linkscolor: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_LINKSCOLOR')); ?>;
+		    --loginplus-box-inputbordercolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_INPUTBORDERCOLOR'); ?>; 
+		    --loginplus-box-inputbordercolorfocus: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS'); ?>; 
+		    --loginplus-box-linkscolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_LINKSCOLOR'); ?>;
 		    --loginplus-box-margin: <?php echo getDolGlobalInt('LOGINPLUS_BOX_MARGIN').'px'; ?>;
-		    --loginplus-image-color: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_IMAGE_COLOR')); ?>;
-		    --loginplus-txt-titlecolor: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_TXT_TITLECOLOR')); ?>;
-		    --loginplus-txt-contentcolor: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_TXT_CONTENTCOLOR')); ?>;
+		    --loginplus-image-color: <?php echo LoginPlus::cssColor('LOGINPLUS_IMAGE_COLOR'); ?>;
+		    --loginplus-txt-titlecolor: <?php echo LoginPlus::cssColor('LOGINPLUS_TXT_TITLECOLOR'); ?>;
+		    --loginplus-txt-contentcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_TXT_CONTENTCOLOR'); ?>;
 		    --loginplus-image-opacity: <?php echo getDolGlobalInt('LOGINPLUS_IMAGE_OPACITY') / 100; ?>;
-		    --loginplus-box-externalbackground: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_EXTERNALBACKGROUND')); ?>;
-		    --loginplus-box-externalcolor: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_EXTERNALCOLOR')); ?>;   
-		    --loginplus-box-externalbackgroundhover: #<?php echo str_replace('#', '', getDolGlobalString('LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER')); ?>;
+		    --loginplus-box-externalbackground: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_EXTERNALBACKGROUND'); ?>;
+		    --loginplus-box-externalcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_EXTERNALCOLOR'); ?>;   
+		    --loginplus-box-externalbackgroundhover: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER'); ?>;
 		}
 	</style>
 
 	<!-- BEGIN PHP CUSTOM TEMPLATE LOGINplus! LOGIN.TPL.PHP -->
-	<body id="loginplus" class="<?php echo getDolGlobalString('LOGINPLUS_TEMPLATE').' loginbox-align-'.getDolGlobalString('LOGINPLUS_BOX_ALIGN'); ?>">
+	<body id="loginplus" class="<?php echo dol_escape_htmltag(getDolGlobalString('LOGINPLUS_TEMPLATE').' loginbox-align-'.getDolGlobalString('LOGINPLUS_BOX_ALIGN')); ?>">
 
 		<?php if(getDolGlobalInt('LOGINPLUS_SHOW_DOLILINK')): ?>
 			<div class="loginplus-doliversion"><?php echo dol_escape_htmltag($title); ?></div>
@@ -127,7 +127,7 @@ if(getDolGlobalInt('LOGINPLUS_ACTIVELOGINTPL')):
 			echo '</div>';
 		endif; ?>
 
-		<div class="loginplus-global-wrapper <?php echo 'box-'.getDolGlobalString('LOGINPLUS_BOX_ALIGN'); ?>">
+		<div class="loginplus-global-wrapper <?php echo 'box-'.dol_escape_htmltag(getDolGlobalString('LOGINPLUS_BOX_ALIGN')); ?>">
 			<div class="loginplus-wrapper">
 
 				<?php if(getDolGlobalString('LOGINPLUS_TEMPLATE') == 'template_two'): ?>
@@ -139,8 +139,8 @@ if(getDolGlobalInt('LOGINPLUS_ACTIVELOGINTPL')):
 						endif; ?>
 
 						<div class="loginplus-boxtxt">
-							<div class="loginplus-title"><?php echo getDolGlobalString('LOGINPLUS_TXT_TITLE'); ?></div>
-							<div class="loginplus-content"><?php echo getDolGlobalString('LOGINPLUS_TXT_CONTENT'); ?></div>
+							<div class="loginplus-title"><?php echo LoginPlus::printHtml(getDolGlobalString('LOGINPLUS_TXT_TITLE')); ?></div>
+							<div class="loginplus-content"><?php echo LoginPlus::printHtml(getDolGlobalString('LOGINPLUS_TXT_CONTENT')); ?></div>
 						</div>
 					</div>
 				<?php endif; ?>
@@ -238,9 +238,9 @@ if(getDolGlobalInt('LOGINPLUS_ACTIVELOGINTPL')):
 					<?php endif; ?>
 
 					<?php // AFFICHAGE DES MESSAGES D'ERREURS
-					if ($message): $message = str_replace('<div class="error">', '', $message); $message = str_replace('</div>', '', $message); ?>
+					if ($message): $message = preg_replace('/<div class="[^"]*">/', '', $message); $message = str_replace('</div>', '', $message); ?>
 						<div class="loginplus-error-msg">
-							<?php echo $message; ?>
+							<?php echo LoginPlus::printHtml($message); ?>
 						</div>
 					<?php endif; ?>
 

@@ -6,6 +6,15 @@
 [comment]: <> (Afficher bouton externe preview)
 [comment]: <> (Améliorer preview petits écran - smartphone)
 
+### 2.0.2
+* FIX - Sécurité : messages d'accueil, identifiants convertis en entiers et valeurs échappées dans toutes les requêtes SQL
+* FIX - Sécurité : un utilisateur ne peut marquer comme lus que les messages qui lui sont destinés (jeton CSRF vérifié)
+* FIX - Sécurité : messages limités à l'entité courante (lecture, modification, suppression)
+* FIX - Sécurité : échappement des messages, titres et textes affichés (pages de connexion, administration, pop-up)
+* FIX - Sécurité : seules des couleurs hexadécimales sont injectées dans le CSS des pages de connexion
+* FIX - Sécurité : la suppression d'image ne peut vider que les constantes d'image du module
+* FIX - Suppression de constantes de test écrites par index.php
+
 ### 2.0.1
 * NEW - Soumission automatique TwoFactor à la saisie
 * REMOVE - Fichiers js obsolètes

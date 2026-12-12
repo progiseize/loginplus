@@ -116,7 +116,7 @@ llxHeader('',$langs->transnoentities('loginplus_optionp_title').' :: '.$langs->t
                                     <tr>
                                         <td class="bold"><?php echo $langs->trans('loginplus_option_maintenance_msg').' '.img_info($langs->trans('loginplus_option_maintenance_msg_desc')); ?></td>
                                         <td class="right">
-                                            <input type="text" class="width500" name="LOGINPLUS_MAINTENANCETEXT" value="<?php echo getDolGlobalString('LOGINPLUS_MAINTENANCETEXT'); ?>">
+                                            <input type="text" class="width500" name="LOGINPLUS_MAINTENANCETEXT" value="<?php echo dol_escape_htmltag(getDolGlobalString('LOGINPLUS_MAINTENANCETEXT')); ?>">
                                         </td>
                                     </tr>
                                 </tbody>

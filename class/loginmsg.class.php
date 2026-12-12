@@ -1,9 +1,9 @@
 <?php
-/* 
+/*
  * Copyright (C) 2022 ProgiSeize <contact@progiseize.fr>
  *
- * This program and files/directory inner it is free software: you can 
- * redistribute it and/or modify it under the terms of the 
+ * This program and files/directory inner it is free software: you can
+ * redistribute it and/or modify it under the terms of the
  * GNU Affero General Public License (AGPL) as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
@@ -20,10 +20,11 @@
 
 require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/categories/class/categorie.class.php';
+require_once DOL_DOCUMENT_ROOT.'/user/class/usergroup.class.php';
 
 class LoginMsg {
 
-	
+
 	public $table_element = 'loginplus_msg';
 
 	public $rowid;
@@ -31,13 +32,15 @@ class LoginMsg {
 	public $message;
 	public $destinataire;
 	public $is_read;
-	
-	public $author;	
+
+	public $author;
+	public $author_maj;
 	public $date_creation;
 
 	public $force_view;
-	public $date_expiration;	
+	public $date_expiration;
 	public $nb_view;
+	public $entity;
 
 	public $db;
 
@@ -50,19 +53,15 @@ class LoginMsg {
 
 		global $conf;
 
-		$list_msgs = array();
-
 		$sql = "SELECT count(rowid) as nbrow FROM ".MAIN_DB_PREFIX.$this->table_element;
-		$sql .= " WHERE entity = '".$conf->entity."'";
+		$sql .= " WHERE entity = ".((int) $conf->entity);
 		$result = $this->db->query($sql);
 
 		if($result):
 			$obj = $this->db->fetch_object($result);
-			return $obj->nbrow;
+			return (int) $obj->nbrow;
 		else: return -1;
 		endif;
-
-		return $list_msgs;
 	}
 
 	/*****************************************************************/
@@ -75,51 +74,51 @@ class LoginMsg {
 		$groups = array();
 
 		$sql = "SELECT rowid, nom FROM ".MAIN_DB_PREFIX."usergroup";
-		$sql .= " WHERE entity = '".$conf->entity."'";
+		$sql .= " WHERE entity = ".((int) $conf->entity);
 		$sql .= " ORDER BY rowid";
 		$result = $this->db->query($sql);
 
 		if($result):
-			$nb_results = $this->db->num_rows($result);
-			if($nb_results): $i = 0;
-				while($i < $nb_results):
-					$obj = $this->db->fetch_object($result);
-					$groups[$obj->rowid] = $obj->nom;
-					$i++;
-				endwhile;
-			endif;
-		else: dol_print_error($this->db); 
+			while($obj = $this->db->fetch_object($result)):
+				$groups[$obj->rowid] = $obj->nom;
+			endwhile;
+		else: dol_print_error($this->db);
 		endif;
 
 		return $groups;
 	}
 
 	/*****************************************************************/
-	// RECUPERER UN MESSAGE
+	// RECUPERER UN MESSAGE (DE L'ENTITE COURANTE)
 	/*****************************************************************/
 	public function fetch($rowid){
 
+		global $conf;
+
 		$sql = "SELECT * FROM ".MAIN_DB_PREFIX.$this->table_element;
-		$sql .= " WHERE rowid = ".$rowid;
+		$sql .= " WHERE rowid = ".((int) $rowid);
+		$sql .= " AND entity = ".((int) $conf->entity);
 
 		$result = $this->db->query($sql);
+		if(!$result): return -1; endif;
+
 		$item = $this->db->fetch_object($result);
+		if(!$item): return -1; endif;
 
-		if($result->num_rows == 0): return -1;
-		else:
-			$this->rowid = $item->rowid;
-			$this->label = $item->label;
-			$this->message = $item->message;
-			$this->destinataire = $item->destinataire;
-			$this->is_read = $item->is_read;
-			$this->author = $item->author;
-			$this->date_creation = $item->date_creation;
-			$this->force_view = $item->force_view;
-			$this->date_expiration = $item->date_expiration;
-			$this->nb_view = $item->nb_view;
+		$this->rowid = $item->rowid;
+		$this->label = $item->label;
+		$this->message = $item->message;
+		$this->destinataire = $item->destinataire;
+		$this->is_read = $item->is_read;
+		$this->author = $item->author;
+		$this->author_maj = $item->author_maj;
+		$this->date_creation = $item->date_creation;
+		$this->force_view = $item->force_view;
+		$this->date_expiration = $item->date_expiration;
+		$this->nb_view = $item->nb_view;
+		$this->entity = $item->entity;
 
-			return $this->rowid;
-		endif;
+		return $this->rowid;
 	}
 
 	/*****************************************************************/
@@ -127,65 +126,57 @@ class LoginMsg {
 	/*****************************************************************/
 	public function list_messages(){
 
-		global $conf, $user, $langs;
+		global $conf;
 
 		$list_msgs = array();
 
 		$sql = "SELECT * FROM ".MAIN_DB_PREFIX.$this->table_element;
-		$sql .= " WHERE entity = '".$conf->entity."'";
+		$sql .= " WHERE entity = ".((int) $conf->entity);
 		$sql .= " ORDER BY date_creation";
 		$result = $this->db->query($sql);
 
 		if($result):
-			$nb_results = $this->db->num_rows($result);
-			if($nb_results): $i = 0;
-				while($i < $nb_results):
-					$obj = $this->db->fetch_object($result);
-					$list_msgs[$obj->rowid] = $obj;
-					$i++;
-				endwhile;
-			endif;
-		else: dol_print_error($this->db); 
+			while($obj = $this->db->fetch_object($result)):
+				$list_msgs[$obj->rowid] = $obj;
+			endwhile;
+		else: dol_print_error($this->db);
 		endif;
 
 		return $list_msgs;
 	}
-	
+
 	/*****************************************************************/
 	// AJOUTER UN NOUVEAU MESSAGE
 	/*****************************************************************/
 	public function addNewMsg($user){
 
-		global $conf, $langs;
+		global $conf;
 
-		if($user->rights->loginplus->gerer_messages):
+		if(!$user->hasRight('loginplus', 'gerer_messages')): return false; endif;
 
-			$sql = "INSERT INTO ".MAIN_DB_PREFIX.$this->table_element;
-			$sql.= " (label,message,destinataire,is_read,author,force_view,date_expiration,entity)";
-			$sql.= " VALUES (";
-			$sql.= " '".$this->db->escape($this->label)."'";
-			$sql.= ", '".$this->db->escape($this->message)."'";
-			$sql.= ", '".$this->destinataire."'";
-			$sql.= ", '[]'";
-			$sql.= ", '".$user->id."'";
-			$sql.= ", '".$this->force_view."'";
-			if(!empty($this->date_expiration)): $sql.= ", '".$this->date_expiration."'";
-			else: $sql.= ", NULL"; endif;
-			$sql.= ", '".$conf->entity."'";
-			$sql.= ")";
+		$sql = "INSERT INTO ".MAIN_DB_PREFIX.$this->table_element;
+		$sql.= " (label,message,destinataire,is_read,author,force_view,date_expiration,entity)";
+		$sql.= " VALUES (";
+		$sql.= " '".$this->db->escape($this->label)."'";
+		$sql.= ", '".$this->db->escape($this->message)."'";
+		$sql.= ", '".$this->db->escape($this->destinataire)."'";
+		$sql.= ", '[]'";
+		$sql.= ", ".((int) $user->id);
+		$sql.= ", ".((int) $this->force_view);
+		if(!empty($this->date_expiration)): $sql.= ", '".$this->db->escape($this->date_expiration)."'";
+		else: $sql.= ", NULL"; endif;
+		$sql.= ", ".((int) $conf->entity);
+		$sql.= ")";
 
-			$result = $this->db->query($sql);
+		$result = $this->db->query($sql);
 
-			if ($result): 
-				$this->rowid = $this->db->last_insert_id(MAIN_DB_PREFIX.$this->table_element);
-				$this->author = $user->id;
-				$this->entity = $conf->entity;
-
-				$this->db->commit(); return $this->rowid;
-
-			else: $this->db->rollback(); return false;
-			endif;
-
+		if ($result):
+			$this->rowid = $this->db->last_insert_id(MAIN_DB_PREFIX.$this->table_element);
+			$this->author = $user->id;
+			$this->entity = $conf->entity;
+			return $this->rowid;
+		else:
+			return false;
 		endif;
 	}
 
@@ -194,31 +185,25 @@ class LoginMsg {
 	/*****************************************************************/
 	public function deleteMsg($rowid,$user){
 
-		global $conf, $langs;
+		global $conf;
 
-		if($user->rights->loginplus->gerer_messages):
+		if(!$user->hasRight('loginplus', 'gerer_messages')): return -1; endif;
 
-			// On récupère le message
-			$this->fetch($rowid);
+		// On récupère le message (de l'entité courante uniquement)
+		if($this->fetch($rowid) <= 0): return -2; endif;
 
-			// On check l'auteur
-			$author = new User($this->db);
-			$author->fetch($this->author);
+		// On check l'auteur
+		$author = new User($this->db);
+		$author->fetch($this->author);
 
-			if(!$user->admin && $author->admin): return -3;
-			else:
+		if(!$user->admin && $author->admin): return -3; endif;
 
-				$sql = "DELETE FROM ".MAIN_DB_PREFIX.$this->table_element;
-				$sql .= " WHERE rowid = ".$rowid;
-				$result = $this->db->query($sql);
+		$sql = "DELETE FROM ".MAIN_DB_PREFIX.$this->table_element;
+		$sql .= " WHERE rowid = ".((int) $this->rowid);
+		$sql .= " AND entity = ".((int) $conf->entity);
 
-				if($result): $this->db->commit(); return true;
-				else: $this->db->rollback(); return -2; endif;
-			endif;
-			
-			
-		else: return -1;
-		endif;
+		if($this->db->query($sql)): return true;
+		else: return -2; endif;
 	}
 
 	/*****************************************************************/
@@ -226,26 +211,65 @@ class LoginMsg {
 	/*****************************************************************/
 	public function updateMsg($user){
 
-		global $conf, $langs;
+		global $conf;
 
-		if($user->rights->loginplus->gerer_messages):
+		if(!$user->hasRight('loginplus', 'gerer_messages')): return false; endif;
+		if(empty($this->rowid)): return false; endif;
 
-			$sql = "UPDATE ".MAIN_DB_PREFIX.$this->table_element;
-			$sql .= " SET label = '".$this->db->escape($this->label)."'";
-			$sql .= ", message  = '".$this->db->escape($this->message)."'";
-			$sql .= ", destinataire  = '".$this->destinataire."'";
-			$sql .= ", author_maj  = '".$user->id."'";
-			$sql .= ", force_view  = '".$this->force_view."'";
-			if(!empty($this->date_expiration)): $sql .= ", date_expiration  = '".$this->date_expiration."'";
-			else: $sql .= ", date_expiration  = NULL"; endif;
-			$sql .= " WHERE rowid = ".$this->rowid;
+		$sql = "UPDATE ".MAIN_DB_PREFIX.$this->table_element;
+		$sql .= " SET label = '".$this->db->escape($this->label)."'";
+		$sql .= ", message  = '".$this->db->escape($this->message)."'";
+		$sql .= ", destinataire  = '".$this->db->escape($this->destinataire)."'";
+		$sql .= ", author_maj  = ".((int) $user->id);
+		$sql .= ", force_view  = ".((int) $this->force_view);
+		if(!empty($this->date_expiration)): $sql .= ", date_expiration  = '".$this->db->escape($this->date_expiration)."'";
+		else: $sql .= ", date_expiration  = NULL"; endif;
+		$sql .= " WHERE rowid = ".((int) $this->rowid);
+		$sql .= " AND entity = ".((int) $conf->entity);
 
-			$result = $this->db->query($sql);
-			if($result): $this->db->commit(); return true;
-			else: $this->db->rollback(); return false; endif;
-			
-		else: return false;
-		endif;
+		if($this->db->query($sql)): return true;
+		else: return false; endif;
+	}
+
+	/*****************************************************************/
+	// LE MESSAGE CHARGE EST-IL DESTINE A CET UTILISATEUR ?
+	/*****************************************************************/
+	public function isForUser($loguser){
+
+		global $conf;
+
+		if(empty($this->rowid) || (int) $this->entity != (int) $conf->entity): return false; endif;
+
+		$dest = json_decode((string) $this->destinataire, true);
+		if(!is_array($dest) || empty($dest['mode'])): return false; endif;
+
+		$params = (!empty($dest['params']) && is_array($dest['params'])) ? array_map('intval', $dest['params']) : array();
+
+		switch($dest['mode']):
+			case 'all':
+				return true;
+			case 'users':
+				return in_array((int) $loguser->id, $params, true);
+			case 'groups':
+				$ug = new UserGroup($this->db);
+				$user_groups = $ug->listGroupsForUser($loguser->id);
+				if(is_array($user_groups)):
+					foreach($user_groups as $group):
+						if(in_array((int) $group->id, $params, true)): return true; endif;
+					endforeach;
+				endif;
+				return false;
+			case 'tags':
+				$user_tags = $loguser->getCategoriesCommon('user');
+				if(is_array($user_tags)):
+					foreach($user_tags as $tag):
+						if(in_array((int) $tag, $params, true)): return true; endif;
+					endforeach;
+				endif;
+				return false;
+		endswitch;
+
+		return false;
 	}
 
 	/*****************************************************************/
@@ -257,33 +281,35 @@ class LoginMsg {
 
 		$messages = array();
 
+		$userid = (int) $loguser->id;
+		$now = $this->db->escape(date('Y-m-d H:i:s'));
+
+		$sqlnotread = " AND (";
+		$sqlnotread .= "NOT JSON_CONTAINS(is_read, '{\"userid\":".$userid."}')";
+		$sqlnotread .= " OR (force_view = 1 AND date_expiration > '".$now."')";
+		$sqlnotread .= ")";
+
 		// ON RECUPERE LES MESSAGES DE TOUT LE MONDE
 		$sql = "SELECT * FROM ".MAIN_DB_PREFIX.$this->table_element;
 		$sql .= " WHERE JSON_VALUE(destinataire, '$.mode') = 'all'";
-		$sql .= " AND entity = '".$conf->entity."'";
-		$sql .= " AND (";
-		$sql .= "NOT JSON_CONTAINS(is_read, '{\"userid\":".$loguser->id."}')";
-		$sql .= " OR (force_view = 1 AND date_expiration > '".date('Y-m-d H:i:s')."')";
-		$sql .= ")";
+		$sql .= " AND entity = ".((int) $conf->entity);
+		$sql .= $sqlnotread;
 
 		$result = $this->db->query($sql);
 		if($result): while($obj = $this->db->fetch_object($result)): array_push($messages, $obj); endwhile; endif;
 
 		// ON RECUPERE LES MESSAGES DE TAGS
 		$user_tags = $loguser->getCategoriesCommon('user'); $i = 0;
-		if(!empty($user_tags)):
+		if(!empty($user_tags) && is_array($user_tags)):
 			$sql = "SELECT * FROM ".MAIN_DB_PREFIX.$this->table_element;
 			$sql .= " WHERE JSON_VALUE(destinataire, '$.mode') = 'tags'";
-			$sql .= " AND entity = '".$conf->entity."'";
+			$sql .= " AND entity = ".((int) $conf->entity);
 			$sql .= " AND (";
 			foreach ($user_tags as $tag): $i++; if($i > 1): $sql .= " OR"; endif;
-				$sql .= " JSON_CONTAINS(destinataire, '\"".$tag."\"', '$.params')";
+				$sql .= " JSON_CONTAINS(destinataire, '\"".((int) $tag)."\"', '$.params')";
 			endforeach;
 			$sql .= ")";
-			$sql .= " AND (";
-			$sql .= "NOT JSON_CONTAINS(is_read, '{\"userid\":".$loguser->id."}')";
-			$sql .= " OR (force_view = 1 AND date_expiration > '".date('Y-m-d H:i:s')."')";
-			$sql .= ")";
+			$sql .= $sqlnotread;
 
 			$result = $this->db->query($sql);
 			if($result): while($obj = $this->db->fetch_object($result)): array_push($messages, $obj); endwhile; endif;
@@ -291,20 +317,17 @@ class LoginMsg {
 
 		// ON RECUPERE LES MESSAGES DE GROUPES
 		$ug = new UserGroup($this->db);
-		$user_groups = $ug->listGroupsForUser($loguser->id); $i = 0;
-		if(!empty($user_groups)):
+		$user_groups = $ug->listGroupsForUser($userid); $i = 0;
+		if(!empty($user_groups) && is_array($user_groups)):
 			$sql = "SELECT * FROM ".MAIN_DB_PREFIX.$this->table_element;
 			$sql .= " WHERE JSON_VALUE(destinataire, '$.mode') = 'groups'";
-			$sql .= " AND entity = '".$conf->entity."'";
+			$sql .= " AND entity = ".((int) $conf->entity);
 			$sql .= " AND (";
 			foreach ($user_groups as $group): $i++; if($i > 1): $sql .= " OR"; endif;
-				$sql .= " JSON_CONTAINS(destinataire, '\"".$group->id."\"', '$.params')";
+				$sql .= " JSON_CONTAINS(destinataire, '\"".((int) $group->id)."\"', '$.params')";
 			endforeach;
 			$sql .= ")";
-			$sql .= " AND (";
-			$sql .= "NOT JSON_CONTAINS(is_read, '{\"userid\":".$loguser->id."}')";
-			$sql .= " OR (force_view = 1 AND date_expiration > '".date('Y-m-d H:i:s')."')";
-			$sql .= ")";
+			$sql .= $sqlnotread;
 
 			$result = $this->db->query($sql);
 			if($result): while($obj = $this->db->fetch_object($result)): array_push($messages, $obj); endwhile; endif;
@@ -313,12 +336,9 @@ class LoginMsg {
 		// ON RECUPERE LES MESSAGES UTILISATEURS SPEC.
 		$sql = "SELECT * FROM ".MAIN_DB_PREFIX.$this->table_element;
 		$sql .= " WHERE JSON_VALUE(destinataire, '$.mode') = 'users'";
-		$sql .= " AND JSON_CONTAINS(destinataire, '\"".$loguser->id."\"', '$.params')";
-		$sql .= " AND entity = '".$conf->entity."'";
-		$sql .= " AND (";
-		$sql .= "NOT JSON_CONTAINS(is_read, '{\"userid\":".$loguser->id."}')";
-		$sql .= " OR (force_view = 1 AND date_expiration > '".date('Y-m-d H:i:s')."')";
-		$sql .= ")";
+		$sql .= " AND JSON_CONTAINS(destinataire, '\"".$userid."\"', '$.params')";
+		$sql .= " AND entity = ".((int) $conf->entity);
+		$sql .= $sqlnotread;
 
 		$result = $this->db->query($sql);
 		if($result): while($obj = $this->db->fetch_object($result)): array_push($messages, $obj); endwhile; endif;
@@ -327,7 +347,7 @@ class LoginMsg {
 		foreach ($messages as $msg):
 			$upsql = "UPDATE ".MAIN_DB_PREFIX.$this->table_element;
 			$upsql .= " SET nb_view = nb_view + 1";
-			$upsql .= " WHERE rowid = ".$msg->rowid;
+			$upsql .= " WHERE rowid = ".((int) $msg->rowid);
 			$this->db->query($upsql);
 		endforeach;
 
@@ -335,30 +355,28 @@ class LoginMsg {
 	}
 
 	/*****************************************************************/
-	// MARQUER COMME LU
+	// MARQUER COMME LU (UNIQUEMENT SI LE MESSAGE EST DESTINE A L'UTILISATEUR)
 	/*****************************************************************/
-	public function setRead($msg_id, $user_id){
+	public function setRead($msg_id, $loguser){
 
-		$this->fetch($msg_id);
-		$isread_tab = json_decode($this->is_read);
+		if($this->fetch($msg_id) <= 0): return -1; endif;
+		if(!$this->isForUser($loguser)): return -2; endif;
 
-		$id_exist = false;
+		$user_id = (int) $loguser->id;
+
+		$isread_tab = json_decode((string) $this->is_read, true);
+		if(!is_array($isread_tab)): $isread_tab = array(); endif;
 
 		foreach($isread_tab as $isread):
-			if($isread->userid == $user_id): $id_exist = true; endif;
+			if(isset($isread['userid']) && (int) $isread['userid'] == $user_id): return 0; endif;
 		endforeach;
 
-		if(!$id_exist):
+		$isread_tab[] = array('userid' => $user_id, 'read_date' => date('Y-m-d H:i:s'));
 
-			array_push($isread_tab, array('userid' => intval($user_id),'read_date' => date('Y-m-d H:i:s')));
+		$upsql = "UPDATE ".MAIN_DB_PREFIX.$this->table_element;
+		$upsql .= " SET is_read = '".$this->db->escape(json_encode($isread_tab))."'";
+		$upsql .= " WHERE rowid = ".((int) $this->rowid);
 
-			$upsql = "UPDATE ".MAIN_DB_PREFIX.$this->table_element;
-			$upsql .= " SET is_read = '".json_encode($isread_tab)."'";
-			$upsql .= " WHERE rowid = ".$msg_id;
-
-			if($this->db->query($upsql)): return true; else: return false; endif;
-		else: 
-			return 0; 
-		endif;
+		if($this->db->query($upsql)): return true; else: return false; endif;
 	}
 }

@@ -19,21 +19,22 @@
 
 require_once DOL_DOCUMENT_ROOT.'/core/class/html.formfile.class.php';
 
-dol_include_once('./loginplus/class/loginmsg.class.php');
+dol_include_once('/loginplus/class/loginmsg.class.php');
 
 class ActionsLoginPlus
 { 
 
 	function printLeftBlock($parameters, &$object, &$action, $hookmanager){
-		global $db, $langs, $user, $conf, $_GET;
-		
-		if(isset($_GET['action']) && $_GET['action'] == 'setReadLoginMsg'):
-			$loginmsg = new LoginMsg($db);
-			$reads_id = explode(',', $_GET['msgsids']);
+		global $db, $langs, $user, $conf;
 
-			if(GETPOST('token') == $_SESSION['token']):
-				foreach ($reads_id as $readid):
-					$loginmsg->setRead($readid,$user->id);
+		// MARQUER LES MESSAGES COMME LUS (jeton CSRF obligatoire, uniquement les messages destines a l'utilisateur)
+		if(GETPOST('action', 'aZ09') == 'setReadLoginMsg'):
+			$token = GETPOST('token', 'alpha');
+			if(!empty($token) && $token === currentToken()):
+				$loginmsg = new LoginMsg($db);
+				$reads_id = array_filter(array_map('intval', explode(',', GETPOST('msgsids', 'alpha'))));
+				foreach (array_unique($reads_id) as $readid):
+					$loginmsg->setRead($readid, $user);
 				endforeach;
 			endif;
 		endif;
@@ -53,10 +54,10 @@ class ActionsLoginPlus
 
 				$title_msgs = "Vous avez ".$nb_msgs;
 				$title_msgs .= ($nb_msgs > 1)?' messages':' message';
-				$view_form = '<div id="loginplus-dialog" title="'.$title_msgs.'" style="display: none;">';
+				$view_form = '<div id="loginplus-dialog" title="'.dol_escape_htmltag($title_msgs).'" style="display: none;">';
 
 				foreach ($user_msgs as $msg): 
-					array_push($user_msgs_ids, $msg->rowid);
+					array_push($user_msgs_ids, (int) $msg->rowid);
 					
 					$msg_user->fetch($msg->author);
 					$author_name = $msg_user->getFullName($langs, 0, -1);
@@ -67,9 +68,9 @@ class ActionsLoginPlus
 					endif;
 
 					$view_form.= '<div style="margin:8px 0">';
-					$view_form.= '<div style="font-weight: 700;">'.$msg->label.'</div>';
-					$view_form.= '<div style="">'.$msg->message.'</div>';
-					$view_form.= '<div style="font-size: 0.8em;font-style: italic;color: #666;">'.$author_name.'</div>';
+					$view_form.= '<div style="font-weight: 700;">'.dol_escape_htmltag($msg->label).'</div>';
+					$view_form.= '<div style="">'.dol_nl2br(dol_escape_htmltag($msg->message)).'</div>';
+					$view_form.= '<div style="font-size: 0.8em;font-style: italic;color: #666;">'.dol_escape_htmltag($author_name).'</div>';
 					$view_form.= '</div>';
 				endforeach;		
 				
@@ -89,7 +90,7 @@ class ActionsLoginPlus
 				jQuery(document).ready(function() {
 					$( "#loginplus-dialog" ).dialog({
 						autoOpen:true,resizable: false,modal: true,closeOnEscape: false,height:320,width:500,buttons: {
-							"Marquer comme lu" : function(){location.href = "<?php echo $url; ?>";$(this).dialog("close");},
+							"Marquer comme lu" : function(){location.href = "<?php echo dol_escape_js($url, 2); ?>";$(this).dialog("close");},
 							"Ok" : function(){$(this).dialog("close");}
 						}
 					});

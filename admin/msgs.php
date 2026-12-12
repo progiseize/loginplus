@@ -40,7 +40,7 @@ $langs->load('loginplus@loginplus');
 * VARIABLES
 ********************************************************************/
 
-$action = GETPOST('action');
+$action = GETPOST('action', 'aZ09');
 $optiontype = GETPOST('optiontype','aZ09')?:'list';
 
 if($optiontype == 'editmsg' && $action != 'editmsg'):
@@ -71,7 +71,8 @@ switch ($action):
     // AJOUTER MSG
     case 'add_newmsg':
 
-        $type_destinataire = GETPOST('lpmsg_typeto','alpha');
+        $type_destinataire = GETPOST('lpmsg_typeto','aZ09');
+        if(!array_key_exists($type_destinataire, $array_typeto)): $type_destinataire = 'all'; endif;
 
         switch ($type_destinataire):
             case 'groups': if(empty(GETPOST('destlist_groups','array'))): $error++; setEventMessages($langs->trans('ErrorFieldRequired',$langs->trans('loginplus_msgTo_groups')), null, 'errors'); endif; break;
@@ -89,9 +90,9 @@ switch ($action):
 
             $dest['mode'] = $type_destinataire;
             switch ($type_destinataire):
-                case 'groups': $dest['params'] = GETPOST('destlist_groups','array'); break;
-                case 'tags': $dest['params'] = GETPOST('destlist_tags','array');break;
-                case 'users': $dest['params'] = GETPOST('destlist_listusers','array'); break;
+                case 'groups': $dest['params'] = array_values(array_map('strval', array_filter(array_map('intval', GETPOST('destlist_groups','array'))))); break;
+                case 'tags': $dest['params'] = array_values(array_map('strval', array_filter(array_map('intval', GETPOST('destlist_tags','array')))));break;
+                case 'users': $dest['params'] = array_values(array_map('strval', array_filter(array_map('intval', GETPOST('destlist_listusers','array'))))); break;
             endswitch;
             $loginmsg->destinataire = json_encode($dest);
 
@@ -114,7 +115,7 @@ switch ($action):
     break;
 
     case 'confirm_delete_msg':
-        if(GETPOST('token') == $_SESSION['token']):
+        if(GETPOST('token', 'alpha') !== '' && GETPOST('token', 'alpha') === currentToken()):
 
             // IDENTIFIANT DU MSG
             $msg_id = GETPOST('msgid','int');
@@ -132,21 +133,22 @@ switch ($action):
                 endswitch;
             endif;
         else:
-            setEventMessages("SecurityTokenHasExpiredSoActionHasBeenCanceledPleaseRetry", null, 'warnings');
+            setEventMessages($langs->trans("SecurityTokenHasExpiredSoActionHasBeenCanceledPleaseRetry"), null, 'warnings');
         endif;
     break;
 
     case 'editmsg':
         $msg_edit = new loginMsg($db);
-        $msg_edit->fetch(GETPOST('msgid','int'));
+        if($msg_edit->fetch(GETPOST('msgid','int')) <= 0): setEventMessages($langs->trans('loginplus_msgerror_unknownId'), null, 'errors'); $action = ''; $optiontype = 'list'; endif;
     break;
 
     case 'editmsgconfirm':
         
         $msg_edit = new loginMsg($db);
-        $msg_edit->fetch(GETPOST('msgid','int'));
+        if($msg_edit->fetch(GETPOST('msgid','int')) <= 0): setEventMessages($langs->trans('loginplus_msgerror_unknownId'), null, 'errors'); $optiontype = 'list'; break; endif;
 
-        $type_destinataire = GETPOST('lpmsg_typeto','alpha');
+        $type_destinataire = GETPOST('lpmsg_typeto','aZ09');
+        if(!array_key_exists($type_destinataire, $array_typeto)): $type_destinataire = 'all'; endif;
         switch ($type_destinataire):
             case 'groups': if(empty(GETPOST('destlist_groups','array'))): $error++; setEventMessages($langs->trans('ErrorFieldRequired',$langs->trans('loginplus_msgTo_groups')), null, 'errors'); endif; break;
             case 'tags': if(empty(GETPOST('destlist_tags','array'))): $error++; setEventMessages($langs->trans('ErrorFieldRequired',$langs->trans('loginplus_msgTo_tags')), null, 'errors'); endif; break;
@@ -163,9 +165,9 @@ switch ($action):
 
             $dest['mode'] = $type_destinataire;
             switch ($type_destinataire):
-                case 'groups': $dest['params'] = GETPOST('destlist_groups','array'); break;
-                case 'tags': $dest['params'] = GETPOST('destlist_tags','array');break;
-                case 'users': $dest['params'] = GETPOST('destlist_listusers','array'); break;
+                case 'groups': $dest['params'] = array_values(array_map('strval', array_filter(array_map('intval', GETPOST('destlist_groups','array'))))); break;
+                case 'tags': $dest['params'] = array_values(array_map('strval', array_filter(array_map('intval', GETPOST('destlist_tags','array')))));break;
+                case 'users': $dest['params'] = array_values(array_map('strval', array_filter(array_map('intval', GETPOST('destlist_listusers','array'))))); break;
             endswitch;
             $msg_edit->destinataire = json_encode($dest);
 
@@ -273,13 +275,13 @@ endif;
                                     <tr valign="top">
 
                                         <td class="loginmsg-table-infos nowrap">
-                                            <i class="fas fa-info-circle paddingright" title="<?php echo $langs->trans('loginplus_msgCreatedDateAndAuthor',dol_print_date($msg->date_creation),$msg_user->login); ?>"></i>
+                                            <i class="fas fa-info-circle paddingright" title="<?php echo dol_escape_htmltag($langs->transnoentities('loginplus_msgCreatedDateAndAuthor',dol_print_date($msg->date_creation),$msg_user->login)); ?>"></i>
                                         </td>
                                         <td class="loginmsg-table-message">
-                                            <b><?php echo $msg->label; ?></b>
+                                            <b><?php echo dol_escape_htmltag($msg->label); ?></b>
                                             <div class="loginmsg-gray">
-                                                <?php if(strlen($msg->message) > 200): echo nl2br(substr($msg->message, 0, 200)).'...';
-                                                else: echo nl2br($msg->message); endif; ?>
+                                                <?php if(dol_strlen($msg->message) > 200): echo dol_nl2br(dol_escape_htmltag(dol_substr($msg->message, 0, 200))).'...';
+                                                else: echo dol_nl2br(dol_escape_htmltag($msg->message)); endif; ?>
                                             </div>
                                         </td>
                                         
@@ -322,7 +324,7 @@ endif;
                                                 default: break;
                                             endswitch; ?>  
                                             <i class="fas fa-user paddingright"></i> <?php echo $label_destinataire; ?>
-                                            <?php if(!empty($more_destinataire)): echo '<div class="loginmsg-gray">'.$more_destinataire.'</div>'; endif; ?>
+                                            <?php if(!empty($more_destinataire)): echo '<div class="loginmsg-gray">'.dol_escape_htmltag($more_destinataire).'</div>'; endif; ?>
                                         </td>
                                         <td class="loginmsg-table-infos nowrap">
                                             <?php if($msg->date_expiration): 
@@ -462,12 +464,12 @@ endif;
                                         </tr>
                                         <tr class="dolpgs-tbody">
                                             <td class="bold"><?php echo $langs->trans('loginplus_msgTitle'); ?> <span class="required">*</span></td>
-                                            <td class="right"><input type="text" class="minwidth400" name="lpmsg_label" placeholder="<?php echo $langs->trans('Label'); ?>" value="<?php echo GETPOSTISSET('lpmsg_label')?GETPOST('lpmsg_label','alphanohtml'):$msg_edit->label; ?>"></td>
+                                            <td class="right"><input type="text" class="minwidth400" name="lpmsg_label" placeholder="<?php echo $langs->trans('Label'); ?>" value="<?php echo dol_escape_htmltag(GETPOSTISSET('lpmsg_label')?GETPOST('lpmsg_label','alphanohtml'):$msg_edit->label); ?>"></td>
                                         </tr>
                                         <tr class="dolpgs-tbody">
                                             <td class="bold" valign="top" colspan="2">
                                                 <?php echo $langs->trans('loginplus_msgContent'); ?> <span class="required">*</span><br>
-                                                <textarea class="" style="" id="lpmsg_message" name="lpmsg_message"><?php echo GETPOSTISSET('lpmsg_message')?GETPOST('lpmsg_message','alphanohtml'):$msg_edit->message; ?></textarea>
+                                                <textarea class="" style="" id="lpmsg_message" name="lpmsg_message"><?php echo dol_escape_htmltag(GETPOSTISSET('lpmsg_message')?GETPOST('lpmsg_message','alphanohtml'):$msg_edit->message); ?></textarea>
                                             </td>
                                         </tr>
                                     </tbody>
@@ -560,12 +562,12 @@ endif;
                                         </tr>
                                         <tr class="dolpgs-tbody">
                                             <td class="bold"><?php echo $langs->trans('loginplus_msgTitle'); ?> <span class="required">*</span></td>
-                                            <td class="right"><input type="text" class="minwidth400" name="lpmsg_label" placeholder="<?php echo $langs->trans('Label'); ?>" value="<?php echo GETPOST('lpmsg_label'); ?>"></td>
+                                            <td class="right"><input type="text" class="minwidth400" name="lpmsg_label" placeholder="<?php echo $langs->trans('Label'); ?>" value="<?php echo dol_escape_htmltag(GETPOST('lpmsg_label')); ?>"></td>
                                         </tr>
                                         <tr class="dolpgs-tbody">
                                             <td class="bold" valign="top" colspan="2">
                                                 <?php echo $langs->trans('loginplus_msgContent'); ?> <span class="required">*</span><br>
-                                                <textarea class="" style="" id="lpmsg_message" name="lpmsg_message"><?php echo GETPOST('lpmsg_message'); ?></textarea>
+                                                <textarea class="" style="" id="lpmsg_message" name="lpmsg_message"><?php echo dol_escape_htmltag(GETPOST('lpmsg_message')); ?></textarea>
                                             </td>
                                         </tr>
                                     </tbody>
