@@ -6,6 +6,26 @@
 [comment]: <> (Afficher bouton externe preview)
 [comment]: <> (Améliorer preview petits écran - smartphone)
 
+### 3.0.0
+* MAJ - Compatibilité Dolibarr 24 et 25 (Dolibarr 21 minimum)
+* NEW - Double authentification du cœur (TOTP, Dolibarr 25) : saisie du code, annulation et soumission automatique
+* NEW - Connexion par passkey (Dolibarr 25)
+* NEW - Captcha : gestion des captchas du cœur (standard et modules de captcha)
+* NEW - Œil d'affichage du mot de passe, autocomplétion des champs (gestionnaires de mots de passe)
+* NEW - Lien vers le centre d'aide, contenu de la page d'accueil ($main_home) et hooks getLoginPageExtraContent / getPasswordForgottenPageExtraContent
+* NEW - Retour automatique au template du cœur si la personnalisation est désactivée ou si seule l'authentification OpenID Connect est active
+* NEW - Traduction anglaise complète, libellés du module, des droits et des menus traduits
+* MAJ - La page « Mot de passe oublié » utilise directement le template du module : plus de copie dans le thème (suppression possible de l'ancienne copie)
+* MAJ - Mode maintenance géré par le hook llxHeader (le trigger est supprimé), déconnexion avec jeton CSRF
+* MAJ - Messages d'accueil : destinataires calculés en PHP (plus de fonctions JSON SQL, compatible MariaDB / PostgreSQL), index sur l'entité
+* MAJ - Templates réécrits : variables CSS, échappement systématique, plus de $conf->global
+* FIX - Bouton Google OAuth (valeur attendue par le cœur)
+* FIX - Page « Mot de passe oublié » : identifiant conservé, lien de retour, champs désactivés selon le mode d'authentification
+* FIX - Filtrage des paramètres de configuration (couleurs hexadécimales, entiers bornés, valeurs autorisées)
+* FIX - Option OpenID Connect : image du bouton et gestion de l'erreur invalid_grant
+* REMOVE - Google Analytics / Adsense de la page de connexion
+* REMOVE - Code mort (anciens thèmes prédéfinis, onglets)
+
 ### 2.0.2
 * FIX - Sécurité : messages d'accueil, identifiants convertis en entiers et valeurs échappées dans toutes les requêtes SQL
 * FIX - Sécurité : un utilisateur ne peut marquer comme lus que les messages qui lui sont destinés (jeton CSRF vérifié)

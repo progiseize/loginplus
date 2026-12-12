@@ -20,13 +20,47 @@
 /*************************/
 
 /**
+ * Read a color posted by the setup form: only a hexadecimal color is accepted
+ *
+ * @param	string	$paramname	Name of the parameter
+ * @param	string	$default	Value if the posted value is empty or not a color
+ * @return	string				Color like #rrggbb
+ */
+function loginplusGetPostColor($paramname, $default)
+{
+	$color = trim(GETPOST($paramname, 'alphanohtml'));
+	if (preg_match('/^#?([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i', $color)) {
+		return '#'.ltrim($color, '#');
+	}
+	return $default;
+}
+
+/**
+ * Read an integer posted by the setup form, limited between a min and a max
+ *
+ * @param	string	$paramname	Name of the parameter
+ * @param	int		$default	Value if the parameter is empty
+ * @param	int		$min		Minimum
+ * @param	int		$max		Maximum
+ * @return	int					Value
+ */
+function loginplusGetPostInt($paramname, $default, $min = 0, $max = 1000)
+{
+	$value = GETPOST($paramname, 'int');
+	if ($value === '') {
+		return (int) $default;
+	}
+	return max($min, min($max, (int) $value));
+}
+
+/**
  * SETUP ADMIN MENU
  */
 
 function lp_showAdminMenu($adminmenukey, $user){
 
     global $db, $langs;
-    dol_include_once('./loginplus/class/loginmsg.class.php');
+    dol_include_once('/loginplus/class/loginmsg.class.php');
 
     $adminmenu = array();
     $loginmsgstatic = new loginMsg($db);
@@ -94,41 +128,6 @@ function lp_showAdminMenu($adminmenukey, $user){
 }
 
 
-/**
- * GET SHAPES INFORMATIONS
- */
-function lp_getShapeInfos($key = ''){
-
-    $shape_array = array(
-
-        // SQUARES
-        'split' => array('type' => 'clip_path','category' => 'square','invert' => 'split_inv'),
-        'split_plus' => array('type' => 'clip_path','category' => 'square','invert' => 'split_minus'),
-
-        // DIAGONALS
-        'corner_tl' => array('type' => 'clip_path','category' => 'diagonals','invert' => 'corner_tr'),
-        'corner_bl' => array('type' => 'clip_path','category' => 'diagonals','invert' => 'corner_br'),
-
-        // CORNERS
-        'semicorner_tl' => array('type' => 'clip_path','category' => 'corners','invert' => 'semicorner_tr'),
-        'semicorner_bl' => array('type' => 'clip_path','category' => 'corners','invert' => 'semicorner_br'),
-
-        // ASC - DESC
-        'diagonal_desc' => array('type' => 'clip_path','category' => 'diagside','invert' => 'diagonal_desc_inv'),
-        'diagonal_asc' => array('type' => 'clip_path','category' => 'diagside','invert' => 'diagonal_asc_inv'),
-
-        // WAVES - NEW
-        'wave-1' => array('type' => 'svg','category' => 'waves','invert' => 'wave-1-inv'),
-        'wave-2' => array('type' => 'svg','category' => 'waves','invert' => 'wave-2-inv'),
-        'wave-3' => array('type' => 'svg','category' => 'waves','invert' => 'wave-3-inv'),
-    ); 
-
-    if(!$key): return $shape_array;
-    elseif(isset($shape_array[$key])): return $shape_array[$key]; 
-    else: array();
-    endif;
-}
-
 function loginplusGetShapes($type = ''){
 
     $new_shape_array = array(
@@ -168,207 +167,6 @@ function loginplusGetShapes($type = ''){
     else : return $tab_shapes[$type]; 
     endif;
 }
-
-function loginplusAdminPrepareHead(){
-    global $langs, $conf, $user;
-
-    $langs->load("loginplus@loginplus");
-
-    $h = 0;
-    $head = array();
-
-    /*$head[$h][0] = dol_buildpath("/loginplus/admin/mods.php", 1);
-    $head[$h][1] = $langs->trans("Modèles prédéfinis");
-    $head[$h][2] = 'mods';
-    $h++;*/
-
-    if($user->rights->loginplus->configurer):
-        $head[$h][0] = dol_buildpath("/loginplus/admin/setup.php", 1);
-        $head[$h][1] = $langs->trans("loginplus_head_customlogin");
-        $head[$h][2] = 'setup';
-        $h++;
-    endif;
-
-    if($user->rights->loginplus->gerer_messages):
-        $head[$h][0] = dol_buildpath("/loginplus/admin/msgs.php", 1);
-        $head[$h][1] = $langs->trans("loginplus_head_loginmsg");
-        $head[$h][2] = 'msg';
-        $h++;
-    endif;
-
-    $head[$h][0] = dol_buildpath("/loginplus/admin/doc.php", 1);
-    $head[$h][1] = $langs->trans("loginplus_head_doc");
-    $head[$h][2] = 'doc';
-    $h++;
-
-    complete_head_from_modules($conf, $langs, '', $head, $h, 'loginplus');
-
-    return $head;
-}
-
-/*
-function loginplusGetThemes($theme = ''){
-
-    $themes = array();
-
-    // THEME PASTEL
-    $themes['pastel'] = array(
-        'label' => 'Pastel',
-        'preview' => 'loginplus_pastel_preview.jpg',
-        'background' => 'loginplus_pastel_bg.jpg',
-        'sideground' => '',
-    );
-
-    //
-    $themes['coconut'] = array(
-        'label' => 'Coconut',
-        'preview' => 'loginplus_coconut_preview.jpg',
-        'background' => 'david-gavi-Xh_yj0ZYKyA-unsplash.jpg',
-        'sideground' => '',
-    );
-
-    //
-    $themes['technik'] = array(
-        'label' => 'Technik',
-        'preview' => 'loginplus_technik_preview.jpg',
-        'background' => 'loginplus_technik_bg.jpg',
-        'sideground' => 'loginplus_technik_side.jpg',
-    );
-
-    //
-    $themes['forest'] = array(
-        'label' => 'Forest',
-        'preview' => 'loginplus_forest_preview.jpg',
-        'background' => 'marita-kavelashvili-ugnrXk1129g-unsplash.jpg',
-        'sideground' => '',
-    );
-
-    if(!$theme): return $themes;
-    else : return $themes[$theme]; 
-    endif;
-}
-
-function loginplusGetThemesParams($theme = ''){
-
-    $params = array();
-
-    // THEME PASTEL
-    $params['pastel'] = array(
-        'LOGINPLUS_SHOW_FORMLABELS'   => '1', // Afficher les labels
-        'LOGINPLUS_BG_COLOR'          => '#ffffff', // Couleur Background
-        'LOGINPLUS_BG_IMAGEKEY'       => '', // Cle publique image, sera déterminée à l'application du theme
-        'LOGINPLUS_BG_IMAGEOPACITY'   => '100',
-        'LOGINPLUS_SHAPE_PATH'        => 'no',
-        'LOGINPLUS_SHAPE_COLOR'       => '#ffffff',
-        'LOGINPLUS_SHAPE_OPACITY'     => '0',
-        'LOGINPLUS_MAIN_COLOR'        => '#56b6b6',
-        'LOGINPLUS_SECOND_COLOR'      => '#ff9293',
-        'LOGINPLUS_TWOSIDES'          => '0',
-        'LOGINPLUS_IMAGE_COLOR'       => '',
-        'LOGINPLUS_IMAGE_KEY'         => '',
-        'LOGINPLUS_IMAGE_OPACITY'     => '',
-        'LOGINPLUS_TXT_TITLE'         => '',
-        'LOGINPLUS_TXT_TITLECOLOR'    => '',
-        'LOGINPLUS_TXT_CONTENT'       => '',
-        'LOGINPLUS_TXT_CONTENTCOLOR'  => '',
-        'LOGINPLUS_COPYRIGHT'         => 'Inspired by [Starline / Freepik]',
-        'LOGINPLUS_COPYRIGHT_COLOR'   => '#000000',
-        'LOGINPLUS_COPYRIGHT_LINK'   => 'https://www.freepik.com',
-    );
-
-    // THEME VOYAGE
-    $params['coconut'] = array(
-        'LOGINPLUS_SHOW_FORMLABELS'   => '1', // Afficher les labels
-        'LOGINPLUS_BG_COLOR'          => '#ffffff', // Couleur Background
-        'LOGINPLUS_BG_IMAGEKEY'       => '', // Cle publique image, sera déterminée à l'application du theme
-        'LOGINPLUS_BG_IMAGEOPACITY'   => '100',
-        'LOGINPLUS_SHAPE_PATH'        => 'split',
-        'LOGINPLUS_SHAPE_COLOR'       => '#3b2b2c',
-        'LOGINPLUS_SHAPE_OPACITY'     => '75',
-        'LOGINPLUS_MAIN_COLOR'        => '#a27570',
-        'LOGINPLUS_SECOND_COLOR'      => '#765550',
-        'LOGINPLUS_TWOSIDES'          => '0',
-        'LOGINPLUS_IMAGE_COLOR'       => '',
-        'LOGINPLUS_IMAGE_KEY'         => '',
-        'LOGINPLUS_IMAGE_OPACITY'     => '',
-        'LOGINPLUS_TXT_TITLE'         => '',
-        'LOGINPLUS_TXT_TITLECOLOR'    => '',
-        'LOGINPLUS_TXT_CONTENT'       => '',
-        'LOGINPLUS_TXT_CONTENTCOLOR'  => '',
-        'LOGINPLUS_COPYRIGHT'         => 'Crédits photo [Unsplash]',
-        'LOGINPLUS_COPYRIGHT_COLOR'   => '#a27570',
-        'LOGINPLUS_COPYRIGHT_LINK'    => 'https://unsplash.com/photos/Xh_yj0ZYKyA',
-    );
-
-    // THEME BLUE
-    $params['technik'] = array(
-        'LOGINPLUS_SHOW_FORMLABELS'   => '1', // Afficher les labels
-        'LOGINPLUS_BG_COLOR'          => '#032a47', // Couleur Background
-        'LOGINPLUS_BG_IMAGEKEY'       => '', // Cle publique image, sera déterminée à l'application du theme
-        'LOGINPLUS_BG_IMAGEOPACITY'   => '100',
-        'LOGINPLUS_SHAPE_PATH'        => 'rounded_bot',
-        'LOGINPLUS_SHAPE_COLOR'       => '#ffffff',
-        'LOGINPLUS_SHAPE_OPACITY'     => '100',
-        'LOGINPLUS_MAIN_COLOR'        => '#033963',
-        'LOGINPLUS_SECOND_COLOR'      => '#032844',
-        'LOGINPLUS_TWOSIDES'          => '1',
-        'LOGINPLUS_IMAGE_COLOR'       => '#032844',
-        'LOGINPLUS_IMAGE_KEY'         => '',
-        'LOGINPLUS_IMAGE_OPACITY'     => '100',
-        'LOGINPLUS_TXT_TITLE'         => '',
-        'LOGINPLUS_TXT_TITLECOLOR'    => '#ffffff',
-        'LOGINPLUS_TXT_CONTENT'       => '',
-        'LOGINPLUS_TXT_CONTENTCOLOR'  => '#ffffff',
-        'LOGINPLUS_COPYRIGHT'         => 'Inspired by [fullvector / Freepik]',
-        'LOGINPLUS_COPYRIGHT_COLOR'   => '#a2a2a2',
-        'LOGINPLUS_COPYRIGHT_LINK'    => 'https://www.freepik.com',
-    );
-
-    // THEME GREEN
-    $params['forest'] = array(
-        'LOGINPLUS_SHOW_FORMLABELS'   => '1', // Afficher les labels
-        'LOGINPLUS_BG_COLOR'          => '#ffffff', // Couleur Background
-        'LOGINPLUS_BG_IMAGEKEY'       => '', // Cle publique image, sera déterminée à l'application du theme
-        'LOGINPLUS_BG_IMAGEOPACITY'   => '100', // Opacité de l'image de fond
-        'LOGINPLUS_SHAPE_PATH'        => 'diagonal_asc', // Type de forme
-        'LOGINPLUS_SHAPE_COLOR'       => '#072c20', // Couleur de forme
-        'LOGINPLUS_SHAPE_OPACITY'     => '90', // Opacité de forme
-        'LOGINPLUS_MAIN_COLOR'        => '#5c874b', // Couleur principale icones - bouton
-        'LOGINPLUS_SECOND_COLOR'      => '#072c20', // Couleur survol sumbit
-        'LOGINPLUS_TWOSIDES'          => '1', // Boite double
-        'LOGINPLUS_IMAGE_COLOR'       => '#072c20', // Arriere plan sidebox
-        'LOGINPLUS_IMAGE_KEY'         => '', // Image sidebox
-        'LOGINPLUS_IMAGE_OPACITY'     => '', // Opacité del'image sidebox
-        'LOGINPLUS_TXT_TITLE'         => 'Lorem ipsum dolor sit', // Titre
-        'LOGINPLUS_TXT_TITLECOLOR'    => '#aab265', // Couleur du titre
-        'LOGINPLUS_TXT_CONTENT'       => 'Alii summum decus in carruchis solito altioribus et ambitioso vestium cultu ponentes sudant sub ponderibus lacernarum, quas in collis insertas cingulis ipsis adnectunt nimia subtegminum tenuitate perflabiles',
-        'LOGINPLUS_TXT_CONTENTCOLOR'  => '#ffffff',        
-        'LOGINPLUS_COPYRIGHT'         => 'Crédits photo [Unsplash]',
-        'LOGINPLUS_COPYRIGHT_COLOR'   => '#5c874b',
-        'LOGINPLUS_COPYRIGHT_LINK'   => 'https://unsplash.com/photos/ugnrXk1129g',
-    );
-
-    if(!$theme): return $params;
-    else : return $params[$theme]; 
-    endif;
-}
-
-function loginplusApplyTheme($params){
-
-    global $conf, $db, $user;
-    $error = 0;
-
-    foreach($params as $param_key => $param_value):
-        if(!dolibarr_set_const($db, $param_key,$param_value,'chaine',0,'',$conf->entity)): $error++; endif;
-    endforeach;
-
-    if(!$error):$db->commit(); setEventMessages('Configuration sauvegardée.', null, 'mesgs');
-    else: $db->rollback(); setEventMessages('Une erreur est survenue', null, 'errors');
-    endif;
-}*/
-
-
-
 
 function loginplusGetShareImages(){
 

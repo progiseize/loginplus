@@ -24,7 +24,7 @@ if (! $res && file_exists("../../main.inc.php")): $res=@include '../../main.inc.
 
 require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
 
-dol_include_once('./loginplus/class/loginmsg.class.php');
+dol_include_once('/loginplus/class/loginmsg.class.php');
 
 // Load traductions files requiredby by page
 //$langs->load("companies");
@@ -41,7 +41,7 @@ if ($user->socid > 0): accessforbidden(); endif;
 /*******************************************************************
 * VARIABLES
 ********************************************************************/
-$action = GETPOST('action');
+$action = GETPOST('action', 'aZ09');
 
 
 /*******************************************************************

@@ -1,9 +1,11 @@
 # LoginPlus
 
-**Design:** Modifiez l'apparence de la page d'authentification de Dolibarr. 
-De nombreux paramètres sont disponibles.
-Compatible TwoFactor / Captcha.
+**Design:** customize the login page and the "Password forgotten" page of Dolibarr (structure, background, shapes, colors, secondary box with image and text, alternative logo). Live preview in the setup page.
 
-**Mode maintenance:** N'autorisez que les connexions administrateurs.
+**Maintenance mode:** only administrators can log in. Users already logged in are logged out on their next page.
 
-**Messages d'accueil:** Ajoutez des messages en pop-up aux utilisateurs lors de leur connexion.
+**Welcome messages:** show popup messages to users when they log in (everyone, user groups, user categories or specific users), with expiration date and optional forced display.
+
+Compatible with two-factor authentication (TOTP), passkeys, captcha, OpenID Connect and Google OAuth.
+
+Requires Dolibarr 21 or higher (tested with Dolibarr 24 and 25), PHP 7.1 or higher.

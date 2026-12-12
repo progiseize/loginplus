@@ -30,8 +30,8 @@ require_once DOL_DOCUMENT_ROOT.'/core/lib/security2.lib.php';
 require_once DOL_DOCUMENT_ROOT."/core/lib/ajax.lib.php";
 require_once DOL_DOCUMENT_ROOT."/core/lib/files.lib.php";
 
-dol_include_once('./loginplus/class/loginplus.class.php');
-dol_include_once('./loginplus/lib/loginplus.lib.php');
+dol_include_once('/loginplus/class/loginplus.class.php');
+dol_include_once('/loginplus/lib/loginplus.lib.php');
 
 // Protection if external user
 if ($user->socid > 0): accessforbidden(); endif;
@@ -57,7 +57,6 @@ $form = new Form($db);
 $formother = new FormOther($db);
 $loginplus_static = new LoginPlus($db);
 
-$template_forgetpwd_loginplus = '../core/tpl/passwordforgotten.tpl.php';
 $template_forgetpwd_themefolder = DOL_DOCUMENT_ROOT.'/theme/'.$conf->theme.'/tpl';
 $template_forgetpwd_theme = $template_forgetpwd_themefolder.'/passwordforgotten.tpl.php';
 
@@ -72,8 +71,8 @@ switch($action):
     case 'set_background':
 
         // ARRIERE PLAN
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BG_COLOR',GETPOST('LOGINPLUS_BG_COLOR')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_BG_IMAGEOPACITY",GETPOST('LOGINPLUS_BG_IMAGEOPACITY')?:100,'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BG_COLOR',loginplusGetPostColor('LOGINPLUS_BG_COLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, "LOGINPLUS_BG_IMAGEOPACITY",loginplusGetPostInt('LOGINPLUS_BG_IMAGEOPACITY', 100, 0, 100),'chaine',0,'',$conf->entity)): $error++; endif;
         $background_image = $_FILES['ldo-bg-image'];
         if($background_image['size'] > 0):
             if ($background_image['name'] && !preg_match('/(\.jpeg|\.jpg|\.png)$/i', $background_image['name'])):
@@ -98,9 +97,9 @@ switch($action):
         endif;
 
         //SHAPE
-        if(!dolibarr_set_const($db, 'LOGINPLUS_SHAPE_COLOR',GETPOST('LOGINPLUS_SHAPE_COLOR')?:'#263c5c','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_SHAPE_OPACITY",GETPOST('LOGINPLUS_SHAPE_OPACITY')?:0,'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_SHAPE_PATH",(!empty(GETPOST('LOGINPLUS_SHAPE_PATH'))?GETPOST('LOGINPLUS_SHAPE_PATH'):'no'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_SHAPE_COLOR',loginplusGetPostColor('LOGINPLUS_SHAPE_COLOR', '#263c5c'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, "LOGINPLUS_SHAPE_OPACITY",loginplusGetPostInt('LOGINPLUS_SHAPE_OPACITY', 0, 0, 100),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, "LOGINPLUS_SHAPE_PATH",((($tmpshape = GETPOST('LOGINPLUS_SHAPE_PATH', 'aZ09')) && $loginplus_static->getShapes($tmpshape)) ? $tmpshape : 'no'),'chaine',0,'',$conf->entity)): $error++; endif;
         $shape_path_alternate = (GETPOSTISSET('LOGINPLUS_SHAPE_ALT') && GETPOST('LOGINPLUS_SHAPE_ALT','aZ09') == 'on')?true:false;
         if(!dolibarr_set_const($db, "LOGINPLUS_SHAPE_ALT",$shape_path_alternate,'chaine',0,'',$conf->entity)): $error++; endif;
 
@@ -111,15 +110,15 @@ switch($action):
     // TEMPLATE PARAMS
     case 'set_template':
 
-        if(!dolibarr_set_const($db, 'LOGINPLUS_TEMPLATE',GETPOST('LOGINPLUS_TEMPLATE')?:'template_one','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_RADIUS',GETPOST('LOGINPLUS_BOX_RADIUS')?:'0','chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_TEMPLATE',(array_key_exists(GETPOST('LOGINPLUS_TEMPLATE', 'aZ09'), $loginplus_static->templates) ? GETPOST('LOGINPLUS_TEMPLATE', 'aZ09') : 'template_one'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_RADIUS',loginplusGetPostInt('LOGINPLUS_BOX_RADIUS', 0, 0, 200),'chaine',0,'',$conf->entity)): $error++; endif;
         
         $showsidebox = (GETPOSTISSET('LOGINPLUS_SHOW_SECONDARYBOX') && GETPOST('LOGINPLUS_SHOW_SECONDARYBOX','aZ09') == 'on')?1:0;
         if(!dolibarr_set_const($db, "LOGINPLUS_SHOW_SECONDARYBOX",$showsidebox,'chaine',0,'',$conf->entity)): $error++; endif;
 
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_MARGIN',GETPOST('LOGINPLUS_BOX_MARGIN')?:'0','chaine',0,'',$conf->entity)): $error++; endif;
-            if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_ALIGN',GETPOST('LOGINPLUS_BOX_ALIGN')?:'0','chaine',0,'',$conf->entity)): $error++; endif;
-            if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_WIDTH',GETPOST('LOGINPLUS_BOX_WIDTH')?:'0','chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_MARGIN',loginplusGetPostInt('LOGINPLUS_BOX_MARGIN', 0, 0, 200),'chaine',0,'',$conf->entity)): $error++; endif;
+            if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_ALIGN',(in_array(GETPOST('LOGINPLUS_BOX_ALIGN', 'aZ09'), array('left', 'center', 'right'), true) ? GETPOST('LOGINPLUS_BOX_ALIGN', 'aZ09') : 'right'),'chaine',0,'',$conf->entity)): $error++; endif;
+            if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_WIDTH',loginplusGetPostInt('LOGINPLUS_BOX_WIDTH', 0, 0, 1),'chaine',0,'',$conf->entity)): $error++; endif;
         
         if(!$error):$db->commit(); setEventMessages($langs->trans('loginplus_optionp_success'), null, 'mesgs');
         else: $db->rollback(); setEventMessages($langs->trans('loginplus_optionp_error'), null, 'errors');
@@ -150,22 +149,22 @@ switch($action):
                 endif;
             endif;
         endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_BACKGROUND',GETPOST('LOGINPLUS_BOX_BACKGROUND')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_ICONCOLOR',GETPOST('LOGINPLUS_BOX_ICONCOLOR')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_LABELCOLOR',GETPOST('LOGINPLUS_BOX_LABELCOLOR')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTCOLOR',GETPOST('LOGINPLUS_BOX_INPUTCOLOR')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTCOLORFOCUS',GETPOST('LOGINPLUS_BOX_INPUTCOLORFOCUS')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTBORDERCOLOR',GETPOST('LOGINPLUS_BOX_INPUTBORDERCOLOR')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS',GETPOST('LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_SUBMITBACKGROUND',GETPOST('LOGINPLUS_BOX_SUBMITBACKGROUND')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER',GETPOST('LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_SUBMITCOLOR',GETPOST('LOGINPLUS_BOX_SUBMITCOLOR')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;        
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_LINKSCOLOR',GETPOST('LOGINPLUS_BOX_LINKSCOLOR')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_SHOW_FORMLABELS',GETPOST('LOGINPLUS_SHOW_FORMLABELS')?:'0','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_TWOFACTOR_DARKTHEME',GETPOST('LOGINPLUS_TWOFACTOR_DARKTHEME')?:'0','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_EXTERNALBACKGROUND',GETPOST('LOGINPLUS_BOX_EXTERNALBACKGROUND')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER',GETPOST('LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_EXTERNALCOLOR',GETPOST('LOGINPLUS_BOX_EXTERNALCOLOR')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_BACKGROUND',loginplusGetPostColor('LOGINPLUS_BOX_BACKGROUND', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_ICONCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_ICONCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_LABELCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_LABELCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_INPUTCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTCOLORFOCUS',loginplusGetPostColor('LOGINPLUS_BOX_INPUTCOLORFOCUS', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTBORDERCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_INPUTBORDERCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS',loginplusGetPostColor('LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_SUBMITBACKGROUND',loginplusGetPostColor('LOGINPLUS_BOX_SUBMITBACKGROUND', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER',loginplusGetPostColor('LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_SUBMITCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_SUBMITCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;        
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_LINKSCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_LINKSCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_SHOW_FORMLABELS',loginplusGetPostInt('LOGINPLUS_SHOW_FORMLABELS', 0, 0, 1),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_TWOFACTOR_DARKTHEME',loginplusGetPostInt('LOGINPLUS_TWOFACTOR_DARKTHEME', 0, 0, 1),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_EXTERNALBACKGROUND',loginplusGetPostColor('LOGINPLUS_BOX_EXTERNALBACKGROUND', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER',loginplusGetPostColor('LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_EXTERNALCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_EXTERNALCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
 
         if(!$error):$db->commit(); setEventMessages($langs->trans('loginplus_optionp_success'), null, 'mesgs');
         else: $db->rollback(); endif;        
@@ -179,7 +178,7 @@ switch($action):
         $showsideboxshadow = (GETPOSTISSET('LOGINPLUS_SECONDARYBOX_SHADOW') && GETPOST('LOGINPLUS_SECONDARYBOX_SHADOW','aZ09') == 'on')?1:0;
         if(!dolibarr_set_const($db, "LOGINPLUS_SECONDARYBOX_SHADOW",$showsideboxshadow,'chaine',0,'',$conf->entity)): $error++; endif;
 
-        if(!dolibarr_set_const($db, 'LOGINPLUS_IMAGE_COLOR',GETPOST('LOGINPLUS_IMAGE_COLOR')?:'#ffffff','chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_IMAGE_COLOR',loginplusGetPostColor('LOGINPLUS_IMAGE_COLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
         $background_image = $_FILES['ldo-imageside'];
         if($background_image['size'] > 0):
             if ($background_image['name'] && !preg_match('/(\.jpeg|\.jpg|\.png)$/i', $background_image['name'])):
@@ -201,11 +200,11 @@ switch($action):
                 endif;
             endif;
         endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_IMAGE_OPACITY",GETPOST('LOGINPLUS_IMAGE_OPACITY')?:0,'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_TITLE",trim(GETPOST('LOGINPLUS_TXT_TITLE')),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_TITLECOLOR",GETPOST('LOGINPLUS_TXT_TITLECOLOR')?:'#000000','chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_CONTENT",trim(GETPOST('LOGINPLUS_TXT_CONTENT')),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_CONTENTCOLOR",GETPOST('LOGINPLUS_TXT_CONTENTCOLOR')?:'#000000','chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, "LOGINPLUS_IMAGE_OPACITY",loginplusGetPostInt('LOGINPLUS_IMAGE_OPACITY', 0, 0, 100),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_TITLE",trim(GETPOST('LOGINPLUS_TXT_TITLE', 'alphanohtml')),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_TITLECOLOR",loginplusGetPostColor('LOGINPLUS_TXT_TITLECOLOR', '#000000'),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_CONTENT",trim(GETPOST('LOGINPLUS_TXT_CONTENT', 'alphanohtml')),'chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_CONTENTCOLOR",loginplusGetPostColor('LOGINPLUS_TXT_CONTENTCOLOR', '#000000'),'chaine',0,'',$conf->entity)): $error++; endif;
 
         if(!$error):$db->commit(); setEventMessages($langs->trans('loginplus_optionp_success'), null, 'mesgs');
         else: $db->rollback(); endif;
@@ -231,30 +230,13 @@ switch($action):
     break;
 
     // ADD FORGOTTENPASSWORD TPL
-    case 'copyforgetpwdtpl':
-
-        // CHMOD
-        dolChmod($template_forgetpwd_themefolder,'755');
-        if(file_exists($template_forgetpwd_theme)):
-            dolChmod($template_forgetpwd_theme,'644');
-        endif;
-
-        if (copy($template_forgetpwd_loginplus, $template_forgetpwd_theme)):
-            setEventMessages($langs->trans('loginplus_AdminOtherCopyTemplateOk'), null, 'mesgs');
-        else:
-            setEventMessages($langs->trans('loginplus_AdminOtherCopyTemplateError'), null, 'errors');
-        endif;
-    break;
-
-    // REMOVE FORGOTTENPASSWORD TPL
     case 'removeforgetpwdtpl':
-        // CHMOD
-        dolChmod($template_forgetpwd_themefolder,'755');
-        if(file_exists($template_forgetpwd_theme)):
-            dolChmod($template_forgetpwd_theme,'644');
+        // Old copy of the template into the theme (before Dolibarr 21): only by an administrator, and only a copy made by LoginPlus
+        if(!$user->admin || !file_exists($template_forgetpwd_theme) || strpos((string) file_get_contents($template_forgetpwd_theme), 'LOGINPLUS') === false):
+            setEventMessages($langs->trans('loginplus_AdminOtherRemoveTemplateError'), null, 'errors');
+            break;
         endif;
-
-        if(unlink($template_forgetpwd_theme)): setEventMessages($langs->trans('loginplus_AdminOtherRemoveTemplateOk'), null, 'mesgs');
+        if(dol_delete_file($template_forgetpwd_theme, 0, 1)): setEventMessages($langs->trans('loginplus_AdminOtherRemoveTemplateOk'), null, 'mesgs');
         else: setEventMessages($langs->trans('loginplus_AdminOtherRemoveTemplateError'), null, 'errors');
         endif;
     break;
@@ -757,19 +739,18 @@ $calc_radius = intval(getDolGlobalInt('LOGINPLUS_BOX_RADIUS')) / 2;
                                     <td class="doladmin-table-subtitle" colspan="2"><i class="fas fa-cog paddingright"></i> <?php echo $langs->trans('loginplus_AdminOtherForcePasswordForgottenTplTitle'); ?></td>
                                 </tr>
                                 <tr>
-                                    <td class="bold"><?php echo $langs->trans('loginplus_AdminOtherForcePasswordForgottenTpl',$conf->theme); ?></td>
-                                    <td class="right doladmin-form-buttons">
-                                        <a class="" href="<?php echo $_SERVER['PHP_SELF'].'?optiontype=other&action=copyforgetpwdtpl&token='.newToken(); ?>"><?php echo $langs->trans('loginplus_AdminOtherForcePasswordForgottenTplLink'); ?></a>
-                                    </td>
+                                    <td colspan="2" class="opacitymedium"><?php echo $langs->trans('loginplus_AdminOtherPasswordForgottenTplAuto'); ?></td>
                                 </tr>
                                 <?php if(file_exists($template_forgetpwd_theme)): ?>
                                 <tr>
                                     <td class="bold"><?php echo $langs->trans('loginplus_AdminOtherUnlinkPasswordForgottenTpl',$conf->theme); ?></td>
                                     <td class="right doladmin-form-buttons">
+                                        <?php if($user->admin): ?>
                                         <a class="" href="<?php echo $_SERVER['PHP_SELF'].'?optiontype=other&action=removeforgetpwdtpl&token='.newToken(); ?>"><?php echo $langs->trans('loginplus_AdminOtherUnlinkPasswordForgottenTplLink'); ?></a>
+                                        <?php else: echo $langs->trans('loginplus_AdminOnlyAdmin'); endif; ?>
                                     </td>
                                 </tr>
-                            <?php endif; ?>
+                                <?php endif; ?>
                             </tbody>
                         </table>
                     </div>
@@ -1016,8 +997,6 @@ $calc_radius = intval(getDolGlobalInt('LOGINPLUS_BOX_RADIUS')) / 2;
     let loginshadow = document.querySelector('input[name="LOGINPLUS_SECONDARYBOX_SHADOW"]');
     if(loginshadow !== null && loginshadow !== undefined){
         loginshadow.addEventListener('change', function (a){
-
-            console.log('red');
             if(loginshadow.checked){
                 previewlogin.classList.add('with-shadow');
             } else {

@@ -155,13 +155,14 @@ class LoginMsg {
 		if(!$user->hasRight('loginplus', 'gerer_messages')): return false; endif;
 
 		$sql = "INSERT INTO ".MAIN_DB_PREFIX.$this->table_element;
-		$sql.= " (label,message,destinataire,is_read,author,force_view,date_expiration,entity)";
+		$sql.= " (label,message,destinataire,is_read,author,date_creation,force_view,date_expiration,entity)";
 		$sql.= " VALUES (";
 		$sql.= " '".$this->db->escape($this->label)."'";
 		$sql.= ", '".$this->db->escape($this->message)."'";
 		$sql.= ", '".$this->db->escape($this->destinataire)."'";
 		$sql.= ", '[]'";
 		$sql.= ", ".((int) $user->id);
+		$sql.= ", '".$this->db->idate(dol_now())."'";
 		$sql.= ", ".((int) $this->force_view);
 		if(!empty($this->date_expiration)): $sql.= ", '".$this->db->escape($this->date_expiration)."'";
 		else: $sql.= ", NULL"; endif;
@@ -232,6 +233,62 @@ class LoginMsg {
 	}
 
 	/*****************************************************************/
+	// GROUPES ET TAGS D'UN UTILISATEUR (POUR LES DESTINATAIRES)
+	/*****************************************************************/
+	private function getUserTargets($loguser){
+
+		$groupids = array();
+		$ug = new UserGroup($this->db);
+		$user_groups = $ug->listGroupsForUser($loguser->id);
+		if(is_array($user_groups)):
+			foreach($user_groups as $group): $groupids[] = (int) $group->id; endforeach;
+		endif;
+
+		$tagids = array();
+		$user_tags = $loguser->getCategoriesCommon('user');
+		if(is_array($user_tags)):
+			foreach($user_tags as $tag): $tagids[] = (int) $tag; endforeach;
+		endif;
+
+		return array($groupids, $tagids);
+	}
+
+	/*****************************************************************/
+	// UN UTILISATEUR FAIT-IL PARTIE DES DESTINATAIRES (JSON DE LA COLONNE destinataire) ?
+	/*****************************************************************/
+	public static function isRecipient($destinataire, $userid, $groupids, $tagids){
+
+		$dest = json_decode((string) $destinataire, true);
+		if(!is_array($dest) || empty($dest['mode'])): return false; endif;
+
+		$params = (!empty($dest['params']) && is_array($dest['params'])) ? array_map('intval', $dest['params']) : array();
+
+		switch($dest['mode']):
+			case 'all': return true;
+			case 'users': return in_array((int) $userid, $params, true);
+			case 'groups': return count(array_intersect($params, $groupids)) > 0;
+			case 'tags': return count(array_intersect($params, $tagids)) > 0;
+		endswitch;
+
+		return false;
+	}
+
+	/*****************************************************************/
+	// UN UTILISATEUR A-T-IL LU LE MESSAGE (JSON DE LA COLONNE is_read) ?
+	/*****************************************************************/
+	public static function hasBeenReadBy($is_read, $userid){
+
+		$isread_tab = json_decode((string) $is_read, true);
+		if(!is_array($isread_tab)): return false; endif;
+
+		foreach($isread_tab as $isread):
+			if(isset($isread['userid']) && (int) $isread['userid'] == (int) $userid): return true; endif;
+		endforeach;
+
+		return false;
+	}
+
+	/*****************************************************************/
 	// LE MESSAGE CHARGE EST-IL DESTINE A CET UTILISATEUR ?
 	/*****************************************************************/
 	public function isForUser($loguser){
@@ -240,116 +297,45 @@ class LoginMsg {
 
 		if(empty($this->rowid) || (int) $this->entity != (int) $conf->entity): return false; endif;
 
-		$dest = json_decode((string) $this->destinataire, true);
-		if(!is_array($dest) || empty($dest['mode'])): return false; endif;
+		list($groupids, $tagids) = $this->getUserTargets($loguser);
 
-		$params = (!empty($dest['params']) && is_array($dest['params'])) ? array_map('intval', $dest['params']) : array();
-
-		switch($dest['mode']):
-			case 'all':
-				return true;
-			case 'users':
-				return in_array((int) $loguser->id, $params, true);
-			case 'groups':
-				$ug = new UserGroup($this->db);
-				$user_groups = $ug->listGroupsForUser($loguser->id);
-				if(is_array($user_groups)):
-					foreach($user_groups as $group):
-						if(in_array((int) $group->id, $params, true)): return true; endif;
-					endforeach;
-				endif;
-				return false;
-			case 'tags':
-				$user_tags = $loguser->getCategoriesCommon('user');
-				if(is_array($user_tags)):
-					foreach($user_tags as $tag):
-						if(in_array((int) $tag, $params, true)): return true; endif;
-					endforeach;
-				endif;
-				return false;
-		endswitch;
-
-		return false;
+		return self::isRecipient($this->destinataire, $loguser->id, $groupids, $tagids);
 	}
 
 	/*****************************************************************/
-	// RECUPERER TOUS LES MESSAGES D'UN UTILISATEUR
+	// RECUPERER LES MESSAGES A AFFICHER A UN UTILISATEUR
+	// Filtre en PHP (pas de fonction JSON en SQL) : compatible MySQL, MariaDB et PostgreSQL
 	/*****************************************************************/
 	public function getUserMsgs($loguser){
 
 		global $conf;
 
 		$messages = array();
-
 		$userid = (int) $loguser->id;
-		$now = $this->db->escape(date('Y-m-d H:i:s'));
+		$now = date('Y-m-d H:i:s');
 
-		$sqlnotread = " AND (";
-		$sqlnotread .= "NOT JSON_CONTAINS(is_read, '{\"userid\":".$userid."}')";
-		$sqlnotread .= " OR (force_view = 1 AND date_expiration > '".$now."')";
-		$sqlnotread .= ")";
+		list($groupids, $tagids) = $this->getUserTargets($loguser);
 
-		// ON RECUPERE LES MESSAGES DE TOUT LE MONDE
-		$sql = "SELECT * FROM ".MAIN_DB_PREFIX.$this->table_element;
-		$sql .= " WHERE JSON_VALUE(destinataire, '$.mode') = 'all'";
-		$sql .= " AND entity = ".((int) $conf->entity);
-		$sql .= $sqlnotread;
+		$sql = "SELECT rowid, label, message, destinataire, is_read, author, author_maj, date_creation, force_view, date_expiration, nb_view";
+		$sql .= " FROM ".MAIN_DB_PREFIX.$this->table_element;
+		$sql .= " WHERE entity = ".((int) $conf->entity);
+		$sql .= " ORDER BY date_creation, rowid";
 
 		$result = $this->db->query($sql);
-		if($result): while($obj = $this->db->fetch_object($result)): array_push($messages, $obj); endwhile; endif;
+		if(!$result): return $messages; endif;
 
-		// ON RECUPERE LES MESSAGES DE TAGS
-		$user_tags = $loguser->getCategoriesCommon('user'); $i = 0;
-		if(!empty($user_tags) && is_array($user_tags)):
-			$sql = "SELECT * FROM ".MAIN_DB_PREFIX.$this->table_element;
-			$sql .= " WHERE JSON_VALUE(destinataire, '$.mode') = 'tags'";
-			$sql .= " AND entity = ".((int) $conf->entity);
-			$sql .= " AND (";
-			foreach ($user_tags as $tag): $i++; if($i > 1): $sql .= " OR"; endif;
-				$sql .= " JSON_CONTAINS(destinataire, '\"".((int) $tag)."\"', '$.params')";
-			endforeach;
-			$sql .= ")";
-			$sql .= $sqlnotread;
-
-			$result = $this->db->query($sql);
-			if($result): while($obj = $this->db->fetch_object($result)): array_push($messages, $obj); endwhile; endif;
-		endif;
-
-		// ON RECUPERE LES MESSAGES DE GROUPES
-		$ug = new UserGroup($this->db);
-		$user_groups = $ug->listGroupsForUser($userid); $i = 0;
-		if(!empty($user_groups) && is_array($user_groups)):
-			$sql = "SELECT * FROM ".MAIN_DB_PREFIX.$this->table_element;
-			$sql .= " WHERE JSON_VALUE(destinataire, '$.mode') = 'groups'";
-			$sql .= " AND entity = ".((int) $conf->entity);
-			$sql .= " AND (";
-			foreach ($user_groups as $group): $i++; if($i > 1): $sql .= " OR"; endif;
-				$sql .= " JSON_CONTAINS(destinataire, '\"".((int) $group->id)."\"', '$.params')";
-			endforeach;
-			$sql .= ")";
-			$sql .= $sqlnotread;
-
-			$result = $this->db->query($sql);
-			if($result): while($obj = $this->db->fetch_object($result)): array_push($messages, $obj); endwhile; endif;
-		endif;
-
-		// ON RECUPERE LES MESSAGES UTILISATEURS SPEC.
-		$sql = "SELECT * FROM ".MAIN_DB_PREFIX.$this->table_element;
-		$sql .= " WHERE JSON_VALUE(destinataire, '$.mode') = 'users'";
-		$sql .= " AND JSON_CONTAINS(destinataire, '\"".$userid."\"', '$.params')";
-		$sql .= " AND entity = ".((int) $conf->entity);
-		$sql .= $sqlnotread;
-
-		$result = $this->db->query($sql);
-		if($result): while($obj = $this->db->fetch_object($result)): array_push($messages, $obj); endwhile; endif;
+		while($obj = $this->db->fetch_object($result)):
+			if(!self::isRecipient($obj->destinataire, $userid, $groupids, $tagids)): continue; endif;
+			$forced = (!empty($obj->force_view) && !empty($obj->date_expiration) && $obj->date_expiration > $now);
+			if($forced || !self::hasBeenReadBy($obj->is_read, $userid)): $messages[] = $obj; endif;
+		endwhile;
 
 		// ON AJOUTE + 1 A L'AFFICHAGE DE CHAQUE MSG
-		foreach ($messages as $msg):
-			$upsql = "UPDATE ".MAIN_DB_PREFIX.$this->table_element;
-			$upsql .= " SET nb_view = nb_view + 1";
-			$upsql .= " WHERE rowid = ".((int) $msg->rowid);
-			$this->db->query($upsql);
-		endforeach;
+		if(!empty($messages)):
+			$ids = array();
+			foreach($messages as $msg): $ids[] = (int) $msg->rowid; endforeach;
+			$this->db->query("UPDATE ".MAIN_DB_PREFIX.$this->table_element." SET nb_view = nb_view + 1 WHERE rowid IN (".implode(',', $ids).")");
+		endif;
 
 		return $messages;
 	}
@@ -364,12 +350,10 @@ class LoginMsg {
 
 		$user_id = (int) $loguser->id;
 
+		if(self::hasBeenReadBy($this->is_read, $user_id)): return 0; endif;
+
 		$isread_tab = json_decode((string) $this->is_read, true);
 		if(!is_array($isread_tab)): $isread_tab = array(); endif;
-
-		foreach($isread_tab as $isread):
-			if(isset($isread['userid']) && (int) $isread['userid'] == $user_id): return 0; endif;
-		endforeach;
 
 		$isread_tab[] = array('userid' => $user_id, 'read_date' => date('Y-m-d H:i:s'));
 

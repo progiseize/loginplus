@@ -17,95 +17,120 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/agpl-3.0.html>.
  */
 
-require_once DOL_DOCUMENT_ROOT.'/core/class/html.formfile.class.php';
-
 dol_include_once('/loginplus/class/loginmsg.class.php');
 
+/**
+ * Hooks of the module LoginPlus
+ */
 class ActionsLoginPlus
-{ 
+{
+	/**
+	 * Maintenance mode: users that are not administrators are logged out on their next page (context "main")
+	 *
+	 * @param	array<string,mixed>	$parameters		Hook parameters
+	 * @param	object				$object			Object
+	 * @param	string				$action			Action
+	 * @param	HookManager			$hookmanager	Hook manager
+	 * @return	int									0
+	 */
+	public function llxHeader($parameters, &$object, &$action, $hookmanager)
+	{
+		global $user;
 
-	function printLeftBlock($parameters, &$object, &$action, $hookmanager){
-		global $db, $langs, $user, $conf;
+		if (!getDolGlobalInt('LOGINPLUS_ISMAINTENANCE') || empty($user->id) || !empty($user->admin)) {
+			return 0;
+		}
 
-		// MARQUER LES MESSAGES COMME LUS (jeton CSRF obligatoire, uniquement les messages destines a l'utilisateur)
-		if(GETPOST('action', 'aZ09') == 'setReadLoginMsg'):
-			$token = GETPOST('token', 'alpha');
-			if(!empty($token) && $token === currentToken()):
-				$loginmsg = new LoginMsg($db);
-				$reads_id = array_filter(array_map('intval', explode(',', GETPOST('msgsids', 'alpha'))));
-				foreach (array_unique($reads_id) as $readid):
-					$loginmsg->setRead($readid, $user);
-				endforeach;
-			endif;
-		endif;
+		$url = DOL_URL_ROOT.'/user/logout.php?token='.urlencode(newToken()).'&urlfrom='.urlencode('/index.php?maintenance=1&noadmin=1');
+		dol_syslog('LoginPlus: maintenance mode, logout of the user '.$user->login, LOG_NOTICE);
 
-		// PAGE APRES LOGIN
-		if(in_array('login', explode(':', $parameters['context']))):
-
-			$form = new Form($db);
-			$msg_user = new User($db);
-			$loginmsg = new LoginMsg($db);
-
-			$user_msgs = $loginmsg->getUserMsgs($user);
-			$nb_msgs = count($user_msgs);
-			$user_msgs_ids = array();
-
-			if($nb_msgs > 0):
-
-				$title_msgs = "Vous avez ".$nb_msgs;
-				$title_msgs .= ($nb_msgs > 1)?' messages':' message';
-				$view_form = '<div id="loginplus-dialog" title="'.dol_escape_htmltag($title_msgs).'" style="display: none;">';
-
-				foreach ($user_msgs as $msg): 
-					array_push($user_msgs_ids, (int) $msg->rowid);
-					
-					$msg_user->fetch($msg->author);
-					$author_name = $msg_user->getFullName($langs, 0, -1);
-
-					if($msg->author_maj > 0 && $msg->author_maj != $msg->author):
-						$msg_user->fetch($msg->author_maj);
-						$author_name = $author_name.' (Modifié par: '. $msg_user->getFullName($langs, 0, -1).')';
-					endif;
-
-					$view_form.= '<div style="margin:8px 0">';
-					$view_form.= '<div style="font-weight: 700;">'.dol_escape_htmltag($msg->label).'</div>';
-					$view_form.= '<div style="">'.dol_nl2br(dol_escape_htmltag($msg->message)).'</div>';
-					$view_form.= '<div style="font-size: 0.8em;font-style: italic;color: #666;">'.dol_escape_htmltag($author_name).'</div>';
-					$view_form.= '</div>';
-				endforeach;		
-				
-				$view_form.= '</div>';
-
-				// ON AFFICHE LE FORMULAIRE
-				echo $view_form;
-
-				$url = $_SERVER['PHP_SELF'];
-				$url .= '?action=setReadLoginMsg';
-				$url .= '&msgsids='.implode(',', $user_msgs_ids);
-				$url .= '&token='.urlencode(newToken());
-
-				?>
-
-				<script type="text/javascript">
-				jQuery(document).ready(function() {
-					$( "#loginplus-dialog" ).dialog({
-						autoOpen:true,resizable: false,modal: true,closeOnEscape: false,height:320,width:500,buttons: {
-							"Marquer comme lu" : function(){location.href = "<?php echo dol_escape_js($url, 2); ?>";$(this).dialog("close");},
-							"Ok" : function(){$(this).dialog("close");}
-						}
-					});
-				})
-				</script>
-
-			<?php
-
-			endif;
-		endif;
-
-		return 0;
-
+		if (!headers_sent()) {
+			header('Location: '.$url);
+		} else {
+			print '<script>window.location.href = "'.dol_escape_js($url, 2).'";</script>';
+		}
+		exit;
 	}
 
-}
+	/**
+	 * Welcome messages: popup after the login and action to mark them as read
+	 *
+	 * @param	array<string,mixed>	$parameters		Hook parameters
+	 * @param	object				$object			Object
+	 * @param	string				$action			Action
+	 * @param	HookManager			$hookmanager	Hook manager
+	 * @return	int									0
+	 */
+	public function printLeftBlock($parameters, &$object, &$action, $hookmanager)
+	{
+		global $db, $langs, $user;
 
-?>
+		// MARK THE MESSAGES AS READ (CSRF token required, only the messages for the user)
+		if (GETPOST('action', 'aZ09') == 'setReadLoginMsg') {
+			$token = GETPOST('token', 'alpha');
+			if (!empty($token) && $token === currentToken()) {
+				$loginmsg = new LoginMsg($db);
+				$reads_id = array_filter(array_map('intval', explode(',', GETPOST('msgsids', 'alpha'))));
+				foreach (array_unique($reads_id) as $readid) {
+					$loginmsg->setRead($readid, $user);
+				}
+			}
+		}
+
+		// PAGE AFTER THE LOGIN
+		if (!in_array('login', explode(':', $parameters['context']))) {
+			return 0;
+		}
+
+		$loginmsg = new LoginMsg($db);
+		$user_msgs = $loginmsg->getUserMsgs($user);
+		$nb_msgs = count($user_msgs);
+		if ($nb_msgs == 0) {
+			return 0;
+		}
+
+		$langs->load('loginplus@loginplus');
+
+		$msg_user = new User($db);
+		$user_msgs_ids = array();
+
+		$title_msgs = ($nb_msgs > 1) ? $langs->transnoentities('loginplus_YouHaveNbMessages', $nb_msgs) : $langs->transnoentities('loginplus_YouHaveOneMessage');
+		$view_form = '<div id="loginplus-dialog" title="'.dol_escape_htmltag($title_msgs).'" style="display: none;">';
+
+		foreach ($user_msgs as $msg) {
+			$user_msgs_ids[] = (int) $msg->rowid;
+
+			$author_name = '';
+			if ($msg_user->fetch($msg->author) > 0) {
+				$author_name = $msg_user->getFullName($langs, 0, -1);
+			}
+			if ($msg->author_maj > 0 && $msg->author_maj != $msg->author && $msg_user->fetch($msg->author_maj) > 0) {
+				$author_name .= ' ('.$langs->transnoentities('loginplus_msgModifiedBy', $msg_user->getFullName($langs, 0, -1)).')';
+			}
+
+			$view_form .= '<div class="loginplus-dialog-msg" style="margin:8px 0">';
+			$view_form .= '<div style="font-weight: 700;">'.dol_escape_htmltag($msg->label).'</div>';
+			$view_form .= '<div>'.dol_nl2br(dol_escape_htmltag($msg->message)).'</div>';
+			$view_form .= '<div style="font-size: 0.8em;font-style: italic;color: #666;">'.dol_escape_htmltag($author_name).'</div>';
+			$view_form .= '</div>';
+		}
+
+		$view_form .= '</div>';
+
+		echo $view_form;
+
+		$url = $_SERVER['PHP_SELF'].'?action=setReadLoginMsg&msgsids='.implode(',', $user_msgs_ids).'&token='.urlencode(newToken());
+		?>
+		<script>
+		jQuery(document).ready(function() {
+			var buttons = {};
+			buttons["<?php echo dol_escape_js($langs->transnoentities('loginplus_msgMarkAsRead'), 2); ?>"] = function() { location.href = "<?php echo dol_escape_js($url, 2); ?>"; $(this).dialog("close"); };
+			buttons["<?php echo dol_escape_js($langs->transnoentities('loginplus_msgClose'), 2); ?>"] = function() { $(this).dialog("close"); };
+			$("#loginplus-dialog").dialog({autoOpen: true, resizable: false, modal: true, closeOnEscape: false, height: 320, width: 500, buttons: buttons});
+		});
+		</script>
+		<?php
+
+		return 0;
+	}
+}

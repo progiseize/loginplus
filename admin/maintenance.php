@@ -30,8 +30,8 @@ require_once DOL_DOCUMENT_ROOT.'/core/lib/security2.lib.php';
 require_once DOL_DOCUMENT_ROOT."/core/lib/ajax.lib.php";
 require_once DOL_DOCUMENT_ROOT."/core/lib/files.lib.php";
 
-dol_include_once('./loginplus/class/loginplus.class.php');
-dol_include_once('./loginplus/lib/loginplus.lib.php');
+dol_include_once('/loginplus/class/loginplus.class.php');
+dol_include_once('/loginplus/lib/loginplus.lib.php');
 
 // Protection if external user
 if ($user->socid > 0): accessforbidden(); endif;
@@ -62,7 +62,7 @@ $loginplus_static = new LoginPlus($db);
 $error = 0;
 switch($action):
     case 'set_maintenanceoptions':
-        if(!dolibarr_set_const($db, 'LOGINPLUS_MAINTENANCETEXT',GETPOST('LOGINPLUS_MAINTENANCETEXT')?:'','chaine',0,'',$conf->entity)): $error++; endif;
+        if(!dolibarr_set_const($db, 'LOGINPLUS_MAINTENANCETEXT',GETPOST('LOGINPLUS_MAINTENANCETEXT', 'alphanohtml'),'chaine',0,'',$conf->entity)): $error++; endif;
         if(!$error):$db->commit(); setEventMessages($langs->trans('loginplus_optionp_success'), null, 'mesgs');
         else: $db->rollback(); setEventMessages($langs->trans('loginplus_optionp_error'), null, 'errors');
         endif;
@@ -87,7 +87,7 @@ llxHeader('',$langs->transnoentities('loginplus_optionp_title').' :: '.$langs->t
         $linkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php?restore_lastsearch_values=1">'.$langs->trans("BackToModuleList").'</a>';
         print load_fiche_titre($langs->trans("loginplus_option_maintenance"), $linkback, 'title_setup'); ?>
 
-        <?php //$head = loginplusAdminPrepareHead(); dol_fiche_head($head, 'setup','loginplus', 1); ?>
+
 
         <div class="doladmin-flex-wrapper" id="loginplusadmin-content">
 

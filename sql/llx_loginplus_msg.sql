@@ -13,22 +13,23 @@
 --
 -- You should have received a copy of the GNU AGPL
 -- along with this program.  If not, see <https://www.gnu.org/licenses/agpl-3.0.html>.
+--
+-- Welcome messages. Syntax of Dolibarr (converted by Dolibarr for PostgreSQL).
+-- destinataire and is_read contain JSON, stored as text: they are read by PHP, no JSON function in SQL.
+-- On an existing installation, the table already exists and is kept (columns json are read the same way).
 
-
-
-CREATE TABLE IF NOT EXISTS llx_loginplus_msg(
-  rowid int NOT NULL AUTO_INCREMENT,
-  label varchar(120) CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL,
-  message text CHARACTER SET utf8 COLLATE utf8_general_ci NOT NULL,
-  destinataire json DEFAULT NULL,
-  is_read json NOT NULL,
-  author int NOT NULL,
-  date_creation datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  author_maj int NOT NULL DEFAULT '0',
-  tms datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  force_view tinyint(1) NOT NULL DEFAULT '0',
-  date_expiration datetime DEFAULT NULL,
-  nb_view int NOT NULL DEFAULT '0',
-  entity int NOT NULL,
-  PRIMARY KEY (rowid)
-) ENGINE=innodb DEFAULT CHARSET=utf8;
+CREATE TABLE llx_loginplus_msg(
+  rowid integer AUTO_INCREMENT PRIMARY KEY NOT NULL,
+  entity integer DEFAULT 1 NOT NULL,
+  label varchar(120) NOT NULL,
+  message text NOT NULL,
+  destinataire text,
+  is_read text,
+  author integer NOT NULL,
+  author_maj integer DEFAULT 0 NOT NULL,
+  date_creation datetime,
+  tms timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  force_view smallint DEFAULT 0 NOT NULL,
+  date_expiration datetime,
+  nb_view integer DEFAULT 0 NOT NULL
+) ENGINE=innodb;

@@ -26,8 +26,8 @@ if (! $res && file_exists("../../../main.inc.php")): $res=@include '../../../mai
 require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
 require_once DOL_DOCUMENT_ROOT.'/categories/class/categorie.class.php';
 
-dol_include_once('./loginplus/class/loginmsg.class.php');
-dol_include_once('./loginplus/lib/loginplus.lib.php');
+dol_include_once('/loginplus/class/loginmsg.class.php');
+dol_include_once('/loginplus/lib/loginplus.lib.php');
 
 // Protection if external user
 if ($user->socid > 0): accessforbidden(); endif;
@@ -56,10 +56,10 @@ $groups = $loginmsg->get_usersGroups();
 $tags = $form->select_all_categories('user', '', 'parent', 64, 0, 1); 
 $listusers = $form->select_dolusers(0,'',0,'',0,'',1,$conf->entity,0,0,'',0,'','',1,1); 
 $array_typeto = array(
-    'all' => 'Tout le monde',
-    'groups' => 'Groupe d\'utilisateurs',
-    'tags' => 'Tags utilisateurs',
-    'users' => 'Utilisateurs spécifiques'
+    'all' => $langs->trans('loginplus_msgToSelect_all'),
+    'groups' => $langs->trans('loginplus_msgToSelect_groups'),
+    'tags' => $langs->trans('loginplus_msgToSelect_tags'),
+    'users' => $langs->trans('loginplus_msgToSelect_users')
 );
 
 /*******************************************************************
@@ -207,7 +207,7 @@ $array_css = array('/loginplus/css/dolpgs.css');
 llxHeader('',$langs->transnoentities('loginplus_head_loginmsg').' :: '.$langs->transnoentities('Module300316Name'),'','','','',$array_js,$array_css,'','loginplus setup');
 // ACTIONS NECESSITANT LE HEADER
 if ($action == 'delete_msg'):
-    echo $form->formconfirm($_SERVER['PHP_SELF'].'?msgid='.GETPOST('msgid','int'),'Confirmation',$langs->trans('loginplus_msg_confirmDelete'),'confirm_delete_msg','','',1,0,500,0);
+    echo $form->formconfirm($_SERVER['PHP_SELF'].'?msgid='.((int) GETPOST('msgid','int')),$langs->trans('Delete'),$langs->trans('loginplus_msg_confirmDelete'),'confirm_delete_msg','','',1,0,500,0);
 endif;
 ?>
 
@@ -219,7 +219,7 @@ endif;
         $linkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php?restore_lastsearch_values=1">'.$langs->trans("BackToModuleList").'</a>';
         print load_fiche_titre($langs->trans("loginplus_head_loginmsg"), $linkback, 'title_setup'); ?>
 
-        <?php //$head = loginplusAdminPrepareHead(); dol_fiche_head($head, 'setup','loginplus', 1); ?>
+
 
         <div class="doladmin-flex-wrapper" id="loginplusadmin-content">
 
@@ -343,10 +343,10 @@ endif;
                                         </td>
                                         
                                         <td class="loginmsg-table-infos nowrap">
-                                            <i class="fas fa-eye paddingright" title="Nombre de vues"></i> <b><?php echo $msg->nb_view; ?></b>
+                                            <i class="fas fa-eye paddingright" title="<?php echo dol_escape_htmltag($langs->trans('loginplus_msgNbView')); ?>"></i> <b><?php echo $msg->nb_view; ?></b>
                                         </td>
                                         <td class="loginmsg-table-actions right nowrap">
-                                            <?php if($user->admin || $msg->author == $user->id && $user->rights->loginplus->gerer_messages): ?>
+                                            <?php if($user->admin || $msg->author == $user->id && $user->hasRight('loginplus', 'gerer_messages')): ?>
                                                 <?php echo '<a class="reposition editfielda paddingright" href="'.$_SERVER['PHP_SELF'].'?msgid='.$msg->rowid.'&action=editmsg&optiontype=editmsg&token='.newToken().'">'.img_edit().'</a> &nbsp; '; ?>
                                                 <?php echo '<a class="reposition" href="'.$_SERVER['PHP_SELF'].'?msgid='.$msg->rowid.'&action=delete_msg&token='.newToken().'">'.img_delete().'</a>'; ?>
                                             <?php endif; ?>
@@ -367,7 +367,7 @@ endif;
                                 <input type="hidden" name="action" value="editmsgconfirm">
                                 <input type="hidden" name="token" value="<?php echo newToken(); ?>">
                                 <input type="hidden" name="optiontype" value="editmsg">
-                                <input type="hidden" name="msgid" value="<?php echo GETPOST('msgid'); ?>">
+                                <input type="hidden" name="msgid" value="<?php echo (int) GETPOST('msgid', 'int'); ?>">
 
                                 <table class="doladmin-table-simple">                                
                                     <tbody>
@@ -448,7 +448,7 @@ endif;
                                             <td class="bold "><?php echo $langs->trans('loginplus_msgDateExpiration'); ?> <span class="required">*</span></td>
                                             <td class="right">
                                                 <?php 
-                                                    if(GETPOSTISSET('lpmsg_datexp')): $slctd = dol_stringtotime(GETPOST('lpmsg_datexp').' 00:00:00');
+                                                    if(GETPOSTISSET('lpmsg_datexp')): $slctd = dol_stringtotime(GETPOST('lpmsg_datexp', 'alphanohtml').' 00:00:00');
                                                     else:
                                                         if(!empty($msg_edit->date_expiration)): $slctd = dol_stringtotime($msg_edit->date_expiration);
                                                         else: $slctd = strtotime("+1 month", dol_now());
@@ -552,7 +552,7 @@ endif;
                                         <tr style="<?php if(!GETPOSTISSET('lpmsg_forceview')): echo 'display:none'; endif; ?>" id="loginplus-addmsg-datexp">
                                             <td class="bold "><?php echo $langs->trans('loginplus_msgDateExpiration'); ?> <span class="required">*</span></td>
                                             <td class="right">
-                                                <?php $slctd = (GETPOSTISSET('lpmsg_datexp'))?dol_stringtotime(GETPOST('lpmsg_datexp').' 00:00:00'):strtotime("+1 month", dol_now());
+                                                <?php $slctd = (GETPOSTISSET('lpmsg_datexp'))?dol_stringtotime(GETPOST('lpmsg_datexp', 'alphanohtml').' 00:00:00'):strtotime("+1 month", dol_now());
                                                 echo $form->selectDate($slctd,'lpmsg_datexp'); ?>
                                             </td>
                                         </tr>
@@ -562,12 +562,12 @@ endif;
                                         </tr>
                                         <tr class="dolpgs-tbody">
                                             <td class="bold"><?php echo $langs->trans('loginplus_msgTitle'); ?> <span class="required">*</span></td>
-                                            <td class="right"><input type="text" class="minwidth400" name="lpmsg_label" placeholder="<?php echo $langs->trans('Label'); ?>" value="<?php echo dol_escape_htmltag(GETPOST('lpmsg_label')); ?>"></td>
+                                            <td class="right"><input type="text" class="minwidth400" name="lpmsg_label" placeholder="<?php echo $langs->trans('Label'); ?>" value="<?php echo dol_escape_htmltag(GETPOST('lpmsg_label', 'alphanohtml')); ?>"></td>
                                         </tr>
                                         <tr class="dolpgs-tbody">
                                             <td class="bold" valign="top" colspan="2">
                                                 <?php echo $langs->trans('loginplus_msgContent'); ?> <span class="required">*</span><br>
-                                                <textarea class="" style="" id="lpmsg_message" name="lpmsg_message"><?php echo dol_escape_htmltag(GETPOST('lpmsg_message')); ?></textarea>
+                                                <textarea class="" style="" id="lpmsg_message" name="lpmsg_message"><?php echo dol_escape_htmltag(GETPOST('lpmsg_message', 'alphanohtml')); ?></textarea>
                                             </td>
                                         </tr>
                                     </tbody>

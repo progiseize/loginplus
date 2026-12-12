@@ -193,3 +193,14 @@ body#loginplus .twofactorauth-cancel-button {color: var(--loginplus-box-linkscol
 
 body#loginplus .loginplus-fields.dark-theme #u2f-submit-wrapper p, 
 body#loginplus .loginplus-fields.dark-theme #totp-submit-wrapper p {color: #ccc;}
+
+/* v3.0 - Dolibarr 24/25: two-factor authentication code, password eye, captcha of modules, information messages, login page text */
+body#loginplus .loginplus-fields .loginplus-fieldrow.row-totp input {letter-spacing: 4px;text-align: center;font-size: 1.2em;}
+body#loginplus .loginplus-fields .loginplus-fieldrow.row-password {position: relative;}
+body#loginplus .loginplus-fields .loginplus-fieldrow.row-password #togglepassword {cursor: pointer;margin-left: -24px;padding: 4px;color: var(--loginplus-box-iconcolor);opacity: 0.6;}
+body#loginplus .loginplus-fields .loginplus-fieldrow.row-password #togglepassword:hover {opacity: 1;}
+body#loginplus .loginplus-fields .loginplus-captcha-handler {width: 100%;max-width: 360px;}
+body#loginplus .loginplus-fields .loginplus-captcha-handler .trinputlogin, body#loginplus .loginplus-fields .loginplus-captcha-handler .tdinputlogin {display: block;background: transparent;border: none;}
+body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxlogin .loginplus-info-msg {color: var(--loginplus-box-linkscolor);margin: 24px auto;font-size: 0.9em;max-width: 360px;text-align: center;}
+body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxlogin .loginplus-home {margin-top: 24px;font-size: 0.9em;max-width: 360px;text-align: center;color: var(--loginplus-box-linkscolor);}
+body#loginplus .loginplus-externals .loginbuttonexternal + .loginbuttonexternal {margin-top: 12px;}
