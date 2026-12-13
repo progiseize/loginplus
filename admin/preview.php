@@ -108,7 +108,7 @@ $label = function ($text) {
 			<div class="loginplus-boximage<?php echo $urlsideimage ? '' : ' lpp-hidden'; ?>" id="lpp-sideimg"<?php echo $urlsideimage ? ' style="background-image: url(\''.dol_escape_htmltag($urlsideimage).'\');"' : ''; ?>></div>
 			<div class="loginplus-boxtxt">
 				<div class="loginplus-title" id="lpp-title"><?php echo LoginPlus::printHtml(getDolGlobalString('LOGINPLUS_TXT_TITLE')); ?></div>
-				<div class="loginplus-content" id="lpp-content"><?php echo LoginPlus::printHtml(getDolGlobalString('LOGINPLUS_TXT_CONTENT')); ?></div>
+				<div class="loginplus-content" id="lpp-content"><?php echo LoginPlus::richTextValue(getDolGlobalString('LOGINPLUS_TXT_CONTENT')); ?></div>
 			</div>
 		</div>
 

@@ -261,7 +261,15 @@ document.addEventListener('DOMContentLoaded', function () {
 		toggle($('lpp-sideimg'), 'lpp-hidden', !sideImg);
 		form.querySelectorAll('[data-text]').forEach(function (el) {
 			var target = doc.querySelector(el.getAttribute('data-text'));
-			if (target && target.textContent !== el.value) {
+			if (!target) {
+				return;
+			}
+			if (el.hasAttribute('data-html')) {
+				// Formatted text, already clean (js/lpa-rte.js): not replaced while it is edited in the preview
+				if (doc.activeElement !== target && target.innerHTML !== el.value) {
+					target.innerHTML = el.value;
+				}
+			} else if (target.textContent !== el.value) {
 				target.textContent = el.value;
 			}
 		});

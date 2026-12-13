@@ -113,6 +113,25 @@ body.lpa-page div.fiche {margin: 0 !important;}
 .lpa input.lpa-input, .lpa select.lpa-input, .lpa textarea.lpa-input {border: 1px solid var(--line) !important;border-radius: var(--radius-s);padding: 7px 9px;background: #fff;width: 100%;max-width: none;margin: 0;box-shadow: none;}
 .lpa input.lpa-input:focus, .lpa select.lpa-input:focus, .lpa textarea.lpa-input:focus {border-color: var(--accent) !important;outline: none;box-shadow: 0 0 0 3px var(--accent-wash);}
 .lpa textarea.lpa-input {resize: vertical;min-height: 64px;}
+/* Formatted text editor (js/lpa-rte.js) */
+.lpa .lpa-rte {border: 1px solid var(--line);border-radius: var(--radius-s);background: #fff;overflow: hidden;}
+.lpa .lpa-rte:focus-within {border-color: var(--accent);box-shadow: 0 0 0 3px var(--accent-wash);}
+.lpa .lpa-rte-bar {display: flex;align-items: center;flex-wrap: wrap;gap: 2px;padding: 4px;border-bottom: 1px solid var(--line);background: #fafafc;}
+.lpa .lpa-rte-bar button {display: inline-flex;align-items: center;justify-content: center;width: 28px;height: 28px;padding: 0;margin: 0;border: 0;border-radius: 4px;background: none;color: var(--ink-2);font: inherit;font-size: 14px;line-height: 1;cursor: pointer;}
+.lpa .lpa-rte-bar button:hover {background: var(--line-2);color: var(--ink);}
+.lpa .lpa-rte-bar button[aria-pressed="true"] {background: var(--accent-wash);color: var(--accent-ink);}
+.lpa .lpa-rte-bar button:focus-visible {outline: 2px solid var(--accent);outline-offset: -2px;}
+.lpa .lpa-rte-bar svg {width: 16px;height: 16px;}
+.lpa .lpa-rte-sep {width: 1px;height: 18px;margin: 0 4px;background: var(--line);}
+.lpa .lpa-rte-link {display: flex;align-items: center;gap: 6px;padding: 6px;border-bottom: 1px solid var(--line);}
+.lpa .lpa-rte-link[hidden] {display: none;}
+.lpa .lpa-rte-link input.lpa-input {flex: 1;min-width: 0;padding: 5px 8px;}
+.lpa .lpa-rte-link input.lpa-input.is-invalid {border-color: #b42318 !important;box-shadow: 0 0 0 3px #fee4e2;}
+.lpa .lpa-rte-area {min-height: 84px;max-height: 260px;overflow: auto;padding: 8px 10px;outline: none;font-size: 13px;line-height: 1.5;color: var(--ink);overflow-wrap: anywhere;}
+.lpa .lpa-rte-area p, .lpa .lpa-rte-area ul, .lpa .lpa-rte-area ol {margin: 0 0 .5em;}
+.lpa .lpa-rte-area ul, .lpa .lpa-rte-area ol {padding-left: 1.4em;}
+.lpa .lpa-rte-area > :last-child {margin-bottom: 0;}
+.lpa .lpa-rte-area a {color: var(--accent-ink);text-decoration: underline;}
 
 /* Custom select (js/lpa-select.js): the native select stays in the form, hidden */
 .lpa .lpa-select {position: relative;min-width: 0;}

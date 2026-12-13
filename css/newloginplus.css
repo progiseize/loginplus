@@ -74,6 +74,12 @@ body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxside .
 body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxside .loginplus-boxtxt {z-index: 2;text-align: center;font-size: 0.95em;}
 body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxside .loginplus-boxtxt .loginplus-title {font-weight: bold;text-transform: uppercase;margin-bottom: 8px;color: var(--loginplus-txt-titlecolor);}
 body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxside .loginplus-boxtxt .loginplus-content {color: var(--loginplus-txt-contentcolor);}
+/* Formatted text of the side box: paragraphs, lists (aligned on the left inside the centered text), links */
+body#loginplus .loginplus-boxtxt .loginplus-content p {margin: 0 0 .6em;}
+body#loginplus .loginplus-boxtxt .loginplus-content ul, body#loginplus .loginplus-boxtxt .loginplus-content ol {display: inline-block;margin: 0 0 .6em;padding-left: 1.3em;text-align: left;}
+body#loginplus .loginplus-boxtxt .loginplus-content > :last-child {margin-bottom: 0;}
+body#loginplus .loginplus-boxtxt .loginplus-content a {color: inherit;text-decoration: underline;text-underline-offset: 2px;}
+body#loginplus .loginplus-boxtxt .loginplus-content a:hover {opacity: .8;}
 
 body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxlogin {flex: 1;display: flex;align-items: center;justify-content: center;flex-direction: column;background: var(--loginplus-box-background);/*border-radius: var(--loginplus-box-radius);*/padding: 48px;box-sizing: border-box;z-index: 2;}
 body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxlogin.with-shadow {box-shadow: 0 0 64px rgba(0, 0, 0, 0.2);}

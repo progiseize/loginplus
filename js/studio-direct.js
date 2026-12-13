@@ -421,12 +421,22 @@ document.addEventListener('DOMContentLoaded', function () {
 				return;
 			}
 			var single = input.tagName !== 'TEXTAREA';
+			var rich = input.hasAttribute('data-html') && !!window.lpaRte;
 			var labelEl = input.closest('.lpa-field') ? input.closest('.lpa-field').querySelector(':scope > span') : null;
-			target.setAttribute('contenteditable', plain ? 'plaintext-only' : 'true');
+			target.setAttribute('contenteditable', plain && !rich ? 'plaintext-only' : 'true');
 			target.setAttribute('spellcheck', 'false');
 			target.setAttribute('data-lpd-text', input.name);
 			target.setAttribute('data-lpd-placeholder', labelEl ? labelEl.textContent : '');
 			target.addEventListener('input', function () {
+				if (rich) {
+					// Formatted text: bold, italic... with the keyboard shortcuts, cleaned like in the editor of the panel
+					var html = window.lpaRte.clean(target.innerHTML);
+					if (input.value !== html) {
+						input.value = html;
+						input.dispatchEvent(new Event('input', {bubbles: true}));
+					}
+					return;
+				}
 				var text = target.textContent;
 				if (single) {
 					text = text.replace(/[\r\n]+/g, ' ');

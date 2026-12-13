@@ -85,6 +85,82 @@ class LoginPlus {
 	}
 
 	/*****************************************************************/
+	// TEXTE MIS EN FORME (texte de l'encart)
+	/*****************************************************************/
+
+	/**
+	 * Clean a formatted text: only bold, italic, underline, strike, links (http, https, mailto), paragraphs, lists and line breaks.
+	 * Same result as lpaRte.clean() in js/lpa-rte.js, so the admin page does not see a change after saving.
+	 *
+	 * @param	string	$html		Formatted text (HTML)
+	 * @param	bool	$newtab		Links open in a new tab (output on the login page)
+	 * @return	string				Clean HTML
+	 */
+	public static function cleanRichText($html, $newtab = false){
+		$html = trim((string) $html);
+		if($html === ''): return ''; endif;
+		if(!class_exists('DOMDocument')): return nl2br(htmlspecialchars(strip_tags($html), ENT_QUOTES, 'UTF-8'), false); endif;
+
+		$doc = new DOMDocument();
+		$previous = libxml_use_internal_errors(true);
+		$doc->loadHTML('<?xml encoding="UTF-8"><div>'.$html.'</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET);
+		libxml_clear_errors();
+		libxml_use_internal_errors($previous);
+		$root = $doc->getElementsByTagName('div')->item(0);
+		if(!$root): return ''; endif;
+		$out = trim(self::richTextNode($root, $newtab));
+		// Nothing written (an empty paragraph left by the browser)
+		return trim(strip_tags($out)) === '' ? '' : $out;
+	}
+
+	/**
+	 * Clean HTML of the children of a node (see cleanRichText)
+	 *
+	 * @param	DOMNode	$node		Node
+	 * @param	bool	$newtab		Links open in a new tab
+	 * @return	string				Clean HTML
+	 */
+	private static function richTextNode($node, $newtab){
+		$tags = array('b' => 'b', 'strong' => 'b', 'i' => 'i', 'em' => 'i', 'u' => 'u', 's' => 's', 'strike' => 's', 'del' => 's', 'p' => 'p', 'div' => 'p', 'ul' => 'ul', 'ol' => 'ol', 'li' => 'li', 'br' => 'br', 'a' => 'a');
+		$dropped = array('script', 'style', 'iframe', 'object', 'embed', 'template', 'head', 'title', 'svg', 'math', 'noscript', 'textarea', 'select');
+		$out = '';
+		foreach($node->childNodes as $child){
+			if($child->nodeType === XML_TEXT_NODE || $child->nodeType === XML_CDATA_SECTION_NODE){
+				$out .= htmlspecialchars($child->nodeValue, ENT_QUOTES, 'UTF-8');
+				continue;
+			}
+			if($child->nodeType !== XML_ELEMENT_NODE): continue; endif;
+			$tag = strtolower($child->nodeName);
+			if(in_array($tag, $dropped)): continue; endif;
+			if(!isset($tags[$tag])): $out .= self::richTextNode($child, $newtab); continue; endif;
+			$tag = $tags[$tag];
+			if($tag == 'br'): $out .= '<br>'; continue; endif;
+			$inner = self::richTextNode($child, $newtab);
+			if($tag == 'a'){
+				$href = trim($child->getAttribute('href'));
+				if(!preg_match('#^(https?://|mailto:)[^\s"<>]+$#i', $href)): $out .= $inner; continue; endif;
+				$out .= '<a href="'.htmlspecialchars($href, ENT_QUOTES, 'UTF-8').'"'.($newtab ? ' target="_blank" rel="noopener noreferrer"' : '').'>'.$inner.'</a>';
+				continue;
+			}
+			$out .= '<'.$tag.'>'.$inner.'</'.$tag.'>';
+		}
+		return $out;
+	}
+
+	/**
+	 * Formatted text from a saved value: a text saved before 3.2.0 (no HTML) keeps its line breaks
+	 *
+	 * @param	string	$value		Saved value
+	 * @param	bool	$newtab		Links open in a new tab
+	 * @return	string				Clean HTML
+	 */
+	public static function richTextValue($value, $newtab = false){
+		$value = (string) $value;
+		if($value !== strip_tags($value)): return self::cleanRichText($value, $newtab); endif;
+		return str_replace(array("\r\n", "\r", "\n"), '<br>', htmlspecialchars(trim($value), ENT_QUOTES, 'UTF-8'));
+	}
+
+	/*****************************************************************/
 	// RECUPERER LA LISTE DES FORMES DISPONIBLES
 	/*****************************************************************/
 	public function getShapes($key = ''){
@@ -217,7 +293,7 @@ class LoginPlus {
 		endif;
 		$out .= '<div class="loginplus-boxtxt">';
 		$out .= '<div class="loginplus-title">'.self::printHtml(getDolGlobalString('LOGINPLUS_TXT_TITLE')).'</div>';
-		$out .= '<div class="loginplus-content">'.self::printHtml(getDolGlobalString('LOGINPLUS_TXT_CONTENT')).'</div>';
+		$out .= '<div class="loginplus-content">'.self::richTextValue(getDolGlobalString('LOGINPLUS_TXT_CONTENT'), true).'</div>';
 		$out .= '</div>';
 		$out .= '</div>'."\n";
 

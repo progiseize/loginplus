@@ -172,10 +172,12 @@ if ($action == 'save') {
 		$tmp = GETPOST('LOGINPLUS_SHAPE_PATH', 'alphanohtml');
 		$values['LOGINPLUS_SHAPE_PATH'] = ($tmp && $loginplus_static->getShapes($tmp)) ? $tmp : 'no';
 	}
-	foreach (array('LOGINPLUS_TXT_TITLE', 'LOGINPLUS_TXT_CONTENT') as $constname) {
-		if (GETPOSTISSET($constname)) {
-			$values[$constname] = trim(GETPOST($constname, 'alphanohtml'));
-		}
+	if (GETPOSTISSET('LOGINPLUS_TXT_TITLE')) {
+		$values['LOGINPLUS_TXT_TITLE'] = trim(GETPOST('LOGINPLUS_TXT_TITLE', 'alphanohtml'));
+	}
+	// Formatted text of the side box: raw value, cleaned by the module (only the formatting of the editor is kept)
+	if (GETPOSTISSET('LOGINPLUS_TXT_CONTENT')) {
+		$values['LOGINPLUS_TXT_CONTENT'] = LoginPlus::cleanRichText(GETPOST('LOGINPLUS_TXT_CONTENT', 'none'));
 	}
 
 	foreach ($values as $constname => $value) {
@@ -372,7 +374,7 @@ function loginplusSectionStart($key, $icon, $title, $open)
 	return $out;
 }
 
-$array_js = array_map('loginplusAsset', array('/loginplus/js/coloris.min.js', '/loginplus/js/lpa-select.js', '/loginplus/js/studio.js', '/loginplus/js/studio-direct.js'));
+$array_js = array_map('loginplusAsset', array('/loginplus/js/coloris.min.js', '/loginplus/js/lpa-select.js', '/loginplus/js/lpa-rte.js', '/loginplus/js/studio.js', '/loginplus/js/studio-direct.js'));
 $array_css = array_map('loginplusAsset', array('/loginplus/css/coloris.min.css', '/loginplus/css/admin.css'));
 
 llxHeader('', $langs->transnoentities('lpaTabDesign').' - '.$langs->transnoentities('Module300316Name'), '', '', 0, 0, $array_js, $array_css, '', 'mod-loginplus lpa-page page-admin-setup');
@@ -642,7 +644,29 @@ $studioconfig = array(
 						<label class="lpa-inline"><span class="lpa-switch"><input type="checkbox" name="LOGINPLUS_SHOW_SECONDARYBOX" value="1"<?php echo getDolGlobalInt('LOGINPLUS_SHOW_SECONDARYBOX') ? ' checked' : ''; ?>><span></span></span> <?php echo $langs->trans('lpaShowSideBox'); ?></label>
 						<div style="display:grid;gap:14px" data-only-side="1">
 							<label class="lpa-field"><span><?php echo $langs->trans('lpaSideTitle'); ?></span><input type="text" class="lpa-input" name="LOGINPLUS_TXT_TITLE" maxlength="255" value="<?php echo dol_escape_htmltag(getDolGlobalString('LOGINPLUS_TXT_TITLE')); ?>" data-text="#lpp-title"></label>
-							<label class="lpa-field"><span><?php echo $langs->trans('lpaSideText'); ?></span><textarea class="lpa-input" name="LOGINPLUS_TXT_CONTENT" rows="2" data-text="#lpp-content"><?php echo dol_escape_htmltag(getDolGlobalString('LOGINPLUS_TXT_CONTENT')); ?></textarea></label>
+							<div class="lpa-field"><span id="lpa-sidetext-lbl"><?php echo $langs->trans('lpaSideText'); ?></span>
+								<div class="lpa-rte">
+									<div class="lpa-rte-bar" role="toolbar" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaRteToolbar')); ?>">
+										<button type="button" data-cmd="bold" data-state aria-pressed="false" title="<?php echo dol_escape_htmltag($langs->trans('lpaRteBold')); ?>" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaRteBold')); ?>"><b>B</b></button>
+										<button type="button" data-cmd="italic" data-state aria-pressed="false" title="<?php echo dol_escape_htmltag($langs->trans('lpaRteItalic')); ?>" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaRteItalic')); ?>"><i>I</i></button>
+										<button type="button" data-cmd="underline" data-state aria-pressed="false" title="<?php echo dol_escape_htmltag($langs->trans('lpaRteUnderline')); ?>" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaRteUnderline')); ?>"><u>U</u></button>
+										<button type="button" data-cmd="strikeThrough" data-state aria-pressed="false" title="<?php echo dol_escape_htmltag($langs->trans('lpaRteStrike')); ?>" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaRteStrike')); ?>"><s>S</s></button>
+										<span class="lpa-rte-sep" aria-hidden="true"></span>
+										<button type="button" data-cmd="link" title="<?php echo dol_escape_htmltag($langs->trans('lpaRteLink')); ?>" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaRteLink')); ?>"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></button>
+										<button type="button" data-cmd="insertUnorderedList" data-state aria-pressed="false" title="<?php echo dol_escape_htmltag($langs->trans('lpaRteBullets')); ?>" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaRteBullets')); ?>"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button>
+										<button type="button" data-cmd="insertOrderedList" data-state aria-pressed="false" title="<?php echo dol_escape_htmltag($langs->trans('lpaRteNumbers')); ?>" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaRteNumbers')); ?>"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 4.5h1.5V9M4 9h3M4 14.5a1.5 1.5 0 0 1 3 .2c0 1.3-3 2.3-3 3.8h3"/></svg></button>
+										<span class="lpa-rte-sep" aria-hidden="true"></span>
+										<button type="button" data-cmd="removeFormat" title="<?php echo dol_escape_htmltag($langs->trans('lpaRteClear')); ?>" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaRteClear')); ?>"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h12v2M10 5l-3 14M5 19h6"/><path d="m15 14 5 5M20 14l-5 5"/></svg></button>
+									</div>
+									<div class="lpa-rte-link" hidden>
+										<input type="text" class="lpa-input" placeholder="<?php echo dol_escape_htmltag($langs->trans('lpaRteLinkPlaceholder')); ?>" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaRteLinkAddress')); ?>" spellcheck="false" autocomplete="off">
+										<button type="button" class="lpa-minibtn" data-link="apply"><?php echo $langs->trans('lpaRteLinkApply'); ?></button>
+										<button type="button" class="lpa-minibtn" data-link="remove"><?php echo $langs->trans('lpaRteLinkRemove'); ?></button>
+									</div>
+									<div class="lpa-rte-area" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="lpa-sidetext-lbl" spellcheck="true"></div>
+									<textarea name="LOGINPLUS_TXT_CONTENT" hidden data-text="#lpp-content" data-html="1"><?php echo htmlspecialchars(LoginPlus::richTextValue(getDolGlobalString('LOGINPLUS_TXT_CONTENT')), ENT_QUOTES, 'UTF-8'); ?></textarea>
+								</div>
+							</div>
 							<div class="lpa-two">
 								<?php
 								echo loginplusColorField('LOGINPLUS_TXT_TITLECOLOR', $langs->trans('lpaSideTitleColor'), '--loginplus-txt-titlecolor', true, 'field');

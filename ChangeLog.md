@@ -3,6 +3,9 @@
 [comment]: <> (TODO)
 [comment]: <> (Meilleure saisie texte + taille & alignement + substitutions)
 
+### 3.2.0
+* NEW - Texte de l'encart mis en forme : gras, italique, souligné, barré, liens, listes (éditeur simple dans le studio, aussi dans l'aperçu avec les raccourcis clavier) ; les textes existants gardent leurs retours à la ligne
+
 ### 3.1.0
 * NEW - Nouvelle interface d'administration : une page à trois onglets (Page de connexion, Maintenance, Messages d'accueil) avec l'état de chaque partie
 * NEW - Page de connexion : aperçu en direct de la vraie page (même feuille de styles), écrans Connexion / Mot de passe oublié / Code de vérification / Erreur / Maintenance, tailles ordinateur / tablette / mobile
