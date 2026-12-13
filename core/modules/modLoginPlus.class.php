@@ -53,7 +53,7 @@ class modLoginPlus extends DolibarrModules
 		$this->editor_name = 'Progiseize';
 		$this->editor_url = 'https://progiseize.fr';
 
-		$this->version = '3.2.1';
+		$this->version = '3.2.2';
 
 		$this->const_name = 'MAIN_MODULE_'.strtoupper($this->name);
 		$this->picto = 'fa-user-lock_fas_#6c6aa8';

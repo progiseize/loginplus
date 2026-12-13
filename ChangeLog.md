@@ -3,6 +3,9 @@
 [comment]: <> (TODO)
 [comment]: <> (Meilleure saisie texte + taille & alignement + substitutions)
 
+### 3.2.2
+* FIX - Champs encadrés : le code de sécurité a son icône dans le champ et la même hauteur que les autres champs
+
 ### 3.2.1
 * FIX - Vue mobile : la position, la largeur et l'espace avec le bord ne s'appliquent plus sur mobile (boîte flottante sur la largeur de l'écran, panneau fixe sur tout l'écran), champs centrés sur toute la largeur de la boîte, en 16 px pour éviter le zoom du téléphone
 
