@@ -515,6 +515,7 @@ $studioconfig = array(
 								</div>
 							</div>
 							<label class="lpa-field" data-only-margin><span><?php echo $langs->trans('lpaMargin'); ?></span><div class="lpa-range"><input type="range" class="noborderfocus" name="LOGINPLUS_BOX_MARGIN" min="<?php echo $minmargin; ?>" max="160" step="1" value="<?php echo min(160, max($minmargin, getDolGlobalInt('LOGINPLUS_BOX_MARGIN'))); ?>" data-var="--loginplus-box-margin" data-unit="px"><output></output></div></label>
+							<p class="lpa-hint"><?php echo $langs->trans('lpaMobileLayoutHint'); ?></p>
 						</div>
 					</div></div>
 

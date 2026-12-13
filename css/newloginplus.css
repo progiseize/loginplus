@@ -204,10 +204,25 @@ body#loginplus.template_two.show-secondary .loginplus-global-wrapper.box-left .l
   body#loginplus.template_two .loginplus-global-wrapper .loginplus-wrapper {width: auto;}
 }
 
+/* Mobile: the layout settings (position, width of the panel, distance from the edge) do not apply.
+   The floating box takes the width of the screen (16px around it), the fixed panel takes the whole screen. */
 @media only screen and (max-width: 780px) {
+  body#loginplus .loginplus-global-wrapper {min-height: 100vh;min-height: 100dvh;justify-content: center !important;}
   body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxside {display: none;}
-  body#loginplus.template_one.show-secondary .loginplus-global-wrapper .loginplus-wrapper {width: auto;}
-  body#loginplus.template_one .loginplus-global-wrapper .loginplus-wrapper {margin: auto !important;}
+  body#loginplus .loginplus-global-wrapper .loginplus-wrapper {width: calc(100% - 32px) !important;max-width: 440px;margin: 16px auto !important;flex-direction: column !important;}
+  body#loginplus.template_two .loginplus-global-wrapper .loginplus-wrapper {width: 100% !important;max-width: none;min-height: 100vh;min-height: 100dvh;margin: 0 !important;border-radius: 0 !important;}
+  body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxlogin {padding: 32px 22px;}
+  body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxlogin .loginplus-boxlogin-logo img {max-width: 180px;max-height: 96px;margin: 0 auto 8px;}
+  body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxlogin .loginplus-fields {margin: 12px 0 8px;align-self: stretch;width: 100%;}
+  /* The theme limits the fields to 240px on small screens (with !important), with a padding: the fields take the width of the box, centered */
+  body#loginplus div#login_right {display: block;width: 100%;min-width: 0 !important;max-width: none !important;padding-left: 0 !important;padding-right: 0 !important;}
+  body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxlogin .loginplus-fields .loginplus-fieldrow {margin: 18px 0;}
+  body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxlogin .loginplus-fields .loginplus-fieldrow input {max-width: none;}
+  /* 16px at least: the phones do not zoom on the field when it gets the focus */
+  body#loginplus .loginplus-fields .loginplus-fieldrow:not(.row-totp) input {font-size: 16px !important;}
+  body#loginplus .loginplus-helplinks {margin-top: 28px;}
+  body#loginplus .loginplus-doliversion, body#loginplus.template_two.loginbox-align-right .loginplus-doliversion {left: 0;right: 0;text-align: center;}
+  body#loginplus .loginplus-global-wrapper .loginplus-wrapper .loginplus-boxlogin .loginplus-fields .loginplus-fieldrow.row-captcha .loginplus-captcha {width: 100%;}
 }
 
 /* TWOFACTOR */

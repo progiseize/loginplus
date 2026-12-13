@@ -115,6 +115,7 @@ lpaBoxWidth=Width of the panel
 lpaBoxWidthStandard=Narrow
 lpaBoxWidthLarge=Wide
 lpaMargin=Space from the edge
+lpaMobileLayoutHint=On mobile, the position, the width and the distance from the edge do not apply: the floating box takes the width of the screen, the fixed panel the whole screen.
 lpaColor=Color
 lpaImage=Image
 lpaNoImage=No image

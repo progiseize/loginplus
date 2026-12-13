@@ -115,6 +115,7 @@ lpaBoxWidth=Largeur du panneau
 lpaBoxWidthStandard=Étroite
 lpaBoxWidthLarge=Large
 lpaMargin=Espace avec le bord
+lpaMobileLayoutHint=Sur mobile, la position, la largeur et l'espace avec le bord ne s'appliquent pas : la boîte flottante prend la largeur de l'écran, le panneau fixe tout l'écran.
 lpaColor=Couleur
 lpaImage=Image
 lpaNoImage=Aucune image
