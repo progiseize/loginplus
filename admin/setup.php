@@ -1,9 +1,9 @@
 <?php
-/* 
- * Copyright (C) 2022 ProgiSeize <contact@progiseize.fr>
+/*
+ * Copyright (C) 2022-2026 ProgiSeize <contact@progiseize.fr>
  *
- * This program and files/directory inner it is free software: you can 
- * redistribute it and/or modify it under the terms of the 
+ * This program and files/directory inner it is free software: you can
+ * redistribute it and/or modify it under the terms of the
  * GNU Affero General Public License (AGPL) as published by
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
@@ -17,1112 +17,698 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/agpl-3.0.html>.
  */
 
+// Setup of the login page: live preview of the page and every setting in one form, saved at once.
 
-$res=0;
-if (! $res && file_exists("../main.inc.php")): $res=@include '../main.inc.php'; endif;
-if (! $res && file_exists("../../main.inc.php")): $res=@include '../../main.inc.php'; endif;
-if (! $res && file_exists("../../../main.inc.php")): $res=@include '../../../main.inc.php'; endif;
+$res = 0;
+if (!$res && file_exists("../main.inc.php")): $res = @include '../main.inc.php'; endif;
+if (!$res && file_exists("../../main.inc.php")): $res = @include '../../main.inc.php'; endif;
+if (!$res && file_exists("../../../main.inc.php")): $res = @include '../../../main.inc.php'; endif;
 
 require_once DOL_DOCUMENT_ROOT.'/core/lib/admin.lib.php';
-require_once DOL_DOCUMENT_ROOT.'/core/class/html.form.class.php';
-require_once DOL_DOCUMENT_ROOT.'/core/class/html.formother.class.php';
-require_once DOL_DOCUMENT_ROOT.'/core/lib/security2.lib.php';
-require_once DOL_DOCUMENT_ROOT."/core/lib/ajax.lib.php";
-require_once DOL_DOCUMENT_ROOT."/core/lib/files.lib.php";
+require_once DOL_DOCUMENT_ROOT.'/core/lib/files.lib.php';
 
 dol_include_once('/loginplus/class/loginplus.class.php');
 dol_include_once('/loginplus/lib/loginplus.lib.php');
 
 // Protection if external user
 if ($user->socid > 0): accessforbidden(); endif;
-if (!$user->hasRight('loginplus','configurer')): accessforbidden(); endif;
+if (!$user->hasRight('loginplus', 'configurer')): accessforbidden(); endif;
 
-$langs->load('admin');
-$langs->load('loginplus@loginplus');
+$langs->loadLangs(array('admin', 'loginplus@loginplus'));
 
-/*******************************************************************
-* VARIABLES
-********************************************************************/
-$action = GETPOST('action','aZ09');
-$optiontype = GETPOST('optiontype','aZ09')?:'box';
-$adminmenukey = 'setup'; 
+$action = GETPOST('action', 'aZ09');
+$sections = array('mise', 'fond', 'formulaire', 'encart', 'logo', 'avance');
+$opensec = GETPOST('sec', 'aZ09');
+if (!in_array($opensec, $sections, true)): $opensec = 'mise'; endif;
 
-/******/
-$tab_img = loginplusGetShareImages();
-$tab_img = array_column($tab_img, NULL, 'share');
-$tab_shapes = loginplusGetShapes();
-/******/
-
-$form = new Form($db);
-$formother = new FormOther($db);
 $loginplus_static = new LoginPlus($db);
+$imagedir = $conf->medias->multidir_output[$conf->entity].'/loginplus';
 
-$template_forgetpwd_themefolder = DOL_DOCUMENT_ROOT.'/theme/'.$conf->theme.'/tpl';
-$template_forgetpwd_theme = $template_forgetpwd_themefolder.'/passwordforgotten.tpl.php';
+$template_forgetpwd_theme = DOL_DOCUMENT_ROOT.'/theme/'.$conf->theme.'/tpl/passwordforgotten.tpl.php';
+
+/**
+ * Save an image sent by the setup form into the medias directory of the module
+ *
+ * @param	string	$field		Name of the file field
+ * @param	string	$prefix		Prefix of the file name
+ * @param	string	$constname	Constant that keeps the file name
+ * @param	string	$dir		Directory of the images
+ * @return	int					0 if no file, 1 if saved, -1 if error
+ */
+function loginplusSaveImage($field, $prefix, $constname, $dir)
+{
+	global $db, $conf, $langs;
+
+	if (empty($_FILES[$field]) || empty($_FILES[$field]['size'])) {
+		return 0;
+	}
+	$file = $_FILES[$field];
+	if (!preg_match('/\.(jpe?g|png|webp)$/i', (string) $file['name'])) {
+		setEventMessages($langs->trans('lpaErrorImageFormat'), null, 'errors');
+		return -1;
+	}
+	$filename = $prefix.dol_sanitizeFileName(str_replace(' ', '_', basename((string) $file['name'])));
+	if (!is_dir($dir)) {
+		dol_mkdir($dir);
+	}
+	$result = dol_move_uploaded_file($file['tmp_name'], $dir.'/'.$filename, 1, 0, $file['error']);
+	if (!is_numeric($result) || $result <= 0) {
+		setEventMessages($langs->trans('lpaErrorImageUpload').(is_string($result) ? ' ('.$langs->trans($result).')' : ''), null, 'errors');
+		return -1;
+	}
+	return dolibarr_set_const($db, $constname, $filename, 'chaine', 0, '', $conf->entity) > 0 ? 1 : -1;
+}
+
+/**
+ * Remove an image of the module (file and constant)
+ *
+ * @param	string	$constname	Constant that keeps the file name
+ * @param	string	$dir		Directory of the images
+ * @return	int					1 if OK, -1 if error
+ */
+function loginplusRemoveImage($constname, $dir)
+{
+	global $db, $conf;
+
+	if (!getDolGlobalString($constname)) {
+		return 1;
+	}
+	$file = $dir.'/'.basename(getDolGlobalString($constname));
+	if (file_exists($file)) {
+		dol_delete_file($file, 0, 1);
+	}
+	return dolibarr_set_const($db, $constname, '', 'chaine', 0, '', $conf->entity) > 0 ? 1 : -1;
+}
 
 /*******************************************************************
 * ACTIONS
 ********************************************************************/
 
-$error = 0;
-switch($action):
+// Colors of the login page: constant => default value (defaults of the module)
+$colorconsts = array(
+	'LOGINPLUS_BG_COLOR' => '#ececec',
+	'LOGINPLUS_SHAPE_COLOR' => '#3c4664',
+	'LOGINPLUS_BOX_BACKGROUND' => '#ffffff',
+	'LOGINPLUS_BOX_ICONCOLOR' => '#3c4664',
+	'LOGINPLUS_BOX_LABELCOLOR' => '#a8a8a8',
+	'LOGINPLUS_BOX_INPUTCOLOR' => '#a8a8a8',
+	'LOGINPLUS_BOX_INPUTCOLORFOCUS' => '#007b8c',
+	'LOGINPLUS_BOX_INPUTBORDERCOLOR' => '#d0d0d0',
+	'LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS' => '#007b8c',
+	'LOGINPLUS_BOX_SUBMITBACKGROUND' => '#3c4664',
+	'LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER' => '#007b8c',
+	'LOGINPLUS_BOX_SUBMITCOLOR' => '#ffffff',
+	'LOGINPLUS_BOX_LINKSCOLOR' => '#bababa',
+	'LOGINPLUS_BOX_EXTERNALBACKGROUND' => '#3c4664',
+	'LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER' => '#007b8c',
+	'LOGINPLUS_BOX_EXTERNALCOLOR' => '#ffffff',
+	'LOGINPLUS_IMAGE_COLOR' => '#3c4664',
+	'LOGINPLUS_TXT_TITLECOLOR' => '#ffffff',
+	'LOGINPLUS_TXT_CONTENTCOLOR' => '#bababa',
+);
 
-    // BACKGROUND PARAMS
-    case 'set_background':
+// Integers of the login page: constant => array(default, min, max)
+$intconsts = array(
+	'LOGINPLUS_ACTIVELOGINTPL' => array(0, 0, 1),
+	'LOGINPLUS_BOX_WIDTH' => array(0, 0, 1),
+	'LOGINPLUS_BOX_RADIUS' => array(0, 0, 200),
+	'LOGINPLUS_BOX_MARGIN' => array(0, 0, 200),
+	'LOGINPLUS_BG_IMAGEOPACITY' => array(100, 0, 100),
+	'LOGINPLUS_SHAPE_ALT' => array(0, 0, 1),
+	'LOGINPLUS_SHOW_FORMLABELS' => array(0, 0, 1),
+	'LOGINPLUS_BOX_INPUTSTYLE' => array(0, 0, 1),
+	'LOGINPLUS_SHOW_SECONDARYBOX' => array(0, 0, 1),
+	'LOGINPLUS_SECONDARYBOX_SHADOW' => array(0, 0, 1),
+	'LOGINPLUS_IMAGE_OPACITY' => array(100, 0, 100),
+	'LOGINPLUS_HIDE_ALLFORM' => array(0, 0, 1),
+	'LOGINPLUS_SHOW_DOLILINK' => array(0, 0, 1),
+	'LOGINPLUS_TWOFACTOR_DARKTHEME' => array(0, 0, 1),
+);
 
-        // ARRIERE PLAN
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BG_COLOR',loginplusGetPostColor('LOGINPLUS_BG_COLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_BG_IMAGEOPACITY",loginplusGetPostInt('LOGINPLUS_BG_IMAGEOPACITY', 100, 0, 100),'chaine',0,'',$conf->entity)): $error++; endif;
-        $background_image = $_FILES['ldo-bg-image'];
-        if($background_image['size'] > 0):
-            if ($background_image['name'] && !preg_match('/(\.jpeg|\.jpg|\.png)$/i', $background_image['name'])):
-                $error++;
-                setEventMessages($langs->trans("ErrorBadFormat"), null, 'errors');
-                break;
-            endif;
+if ($action == 'save') {
+	$error = 0;
+	$db->begin();
 
-            if (preg_match('/([^\\/:]+)$/i', $background_image['name'], $reg)):
-                $dirforimage = $conf->medias->multidir_output[$conf->entity].'/loginplus';
-                $nfilename = 'bg_'.dol_sanitizeFileName(str_replace(' ', '_', $reg[1]));
-                if (!is_dir($dirforimage)): dol_mkdir($dirforimage); endif;
-                $result = dol_move_uploaded_file($background_image['tmp_name'], $dirforimage.'/'.$nfilename, 1, 0, $background_image['error']);
-                if($result):
-                    if(!dolibarr_set_const($db, "LOGINPLUS_BG_IMAGEKEY",$nfilename,'chaine',0,'',$conf->entity)): $error++; endif;
-                else:
-                    $error++;
-                    setEventMessages($langs->trans("Error"), null, 'errors');
-                    break;
-                endif;
-            endif;
-        endif;
+	$values = array();
+	foreach ($colorconsts as $constname => $default) {
+		if (GETPOSTISSET($constname)) {
+			$values[$constname] = loginplusGetPostColor($constname, $default);
+		}
+	}
+	foreach ($intconsts as $constname => $limits) {
+		if (GETPOSTISSET($constname)) {
+			$values[$constname] = loginplusGetPostInt($constname, $limits[0], $limits[1], $limits[2]);
+		}
+	}
+	if (GETPOSTISSET('LOGINPLUS_TEMPLATE')) {
+		$tmp = GETPOST('LOGINPLUS_TEMPLATE', 'aZ09');
+		$values['LOGINPLUS_TEMPLATE'] = array_key_exists($tmp, $loginplus_static->templates) ? $tmp : 'template_one';
+	}
+	if (GETPOSTISSET('LOGINPLUS_BOX_ALIGN')) {
+		$tmp = GETPOST('LOGINPLUS_BOX_ALIGN', 'aZ09');
+		$values['LOGINPLUS_BOX_ALIGN'] = in_array($tmp, array('left', 'center', 'right'), true) ? $tmp : 'right';
+	}
+	if (GETPOSTISSET('LOGINPLUS_SHAPE_PATH')) {
+		$tmp = GETPOST('LOGINPLUS_SHAPE_PATH', 'alphanohtml');
+		$values['LOGINPLUS_SHAPE_PATH'] = ($tmp && $loginplus_static->getShapes($tmp)) ? $tmp : 'no';
+	}
+	foreach (array('LOGINPLUS_TXT_TITLE', 'LOGINPLUS_TXT_CONTENT') as $constname) {
+		if (GETPOSTISSET($constname)) {
+			$values[$constname] = trim(GETPOST($constname, 'alphanohtml'));
+		}
+	}
 
-        //SHAPE
-        if(!dolibarr_set_const($db, 'LOGINPLUS_SHAPE_COLOR',loginplusGetPostColor('LOGINPLUS_SHAPE_COLOR', '#263c5c'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_SHAPE_OPACITY",loginplusGetPostInt('LOGINPLUS_SHAPE_OPACITY', 0, 0, 100),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_SHAPE_PATH",((($tmpshape = GETPOST('LOGINPLUS_SHAPE_PATH', 'aZ09')) && $loginplus_static->getShapes($tmpshape)) ? $tmpshape : 'no'),'chaine',0,'',$conf->entity)): $error++; endif;
-        $shape_path_alternate = (GETPOSTISSET('LOGINPLUS_SHAPE_ALT') && GETPOST('LOGINPLUS_SHAPE_ALT','aZ09') == 'on')?true:false;
-        if(!dolibarr_set_const($db, "LOGINPLUS_SHAPE_ALT",$shape_path_alternate,'chaine',0,'',$conf->entity)): $error++; endif;
+	foreach ($values as $constname => $value) {
+		if (dolibarr_set_const($db, $constname, $value, 'chaine', 0, '', $conf->entity) <= 0) {
+			$error++;
+		}
+	}
 
-        if(!$error):$db->commit(); setEventMessages($langs->trans('loginplus_optionp_success'), null, 'mesgs');
-        else: $db->rollback(); endif;
-    break;
+	// Images: removal first, then the new file
+	$images = array(
+		'bgimage' => array('const' => 'LOGINPLUS_BG_IMAGEKEY', 'prefix' => 'bg_'),
+		'sideimage' => array('const' => 'LOGINPLUS_SIDEBG_IMAGEKEY', 'prefix' => 'side_'),
+		'logoimage' => array('const' => 'LOGINPLUS_LOGOALT', 'prefix' => 'logo_'),
+	);
+	foreach ($images as $field => $image) {
+		$remove = GETPOSTINT('remove_'.$field);
+		if ($field == 'logoimage' && GETPOST('logomode', 'aZ09') == 'company') {
+			$remove = 1;
+		}
+		if ($remove && loginplusRemoveImage($image['const'], $imagedir) < 0) {
+			$error++;
+		}
+		if (!($field == 'logoimage' && GETPOST('logomode', 'aZ09') == 'company') && loginplusSaveImage($field, $image['prefix'], $image['const'], $imagedir) < 0) {
+			$error++;
+		}
+	}
 
-    // TEMPLATE PARAMS
-    case 'set_template':
+	if (!$error) {
+		$db->commit();
+		setEventMessages($langs->trans('lpaSaved'), null, 'mesgs');
+	} else {
+		$db->rollback();
+		setEventMessages($langs->trans('loginplus_optionp_error'), null, 'errors');
+	}
 
-        if(!dolibarr_set_const($db, 'LOGINPLUS_TEMPLATE',(array_key_exists(GETPOST('LOGINPLUS_TEMPLATE', 'aZ09'), $loginplus_static->templates) ? GETPOST('LOGINPLUS_TEMPLATE', 'aZ09') : 'template_one'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_RADIUS',loginplusGetPostInt('LOGINPLUS_BOX_RADIUS', 0, 0, 200),'chaine',0,'',$conf->entity)): $error++; endif;
-        
-        $showsidebox = (GETPOSTISSET('LOGINPLUS_SHOW_SECONDARYBOX') && GETPOST('LOGINPLUS_SHOW_SECONDARYBOX','aZ09') == 'on')?1:0;
-        if(!dolibarr_set_const($db, "LOGINPLUS_SHOW_SECONDARYBOX",$showsidebox,'chaine',0,'',$conf->entity)): $error++; endif;
+	header('Location: '.$_SERVER['PHP_SELF'].'?sec='.urlencode($opensec));
+	exit;
+}
 
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_MARGIN',loginplusGetPostInt('LOGINPLUS_BOX_MARGIN', 0, 0, 200),'chaine',0,'',$conf->entity)): $error++; endif;
-            if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_ALIGN',(in_array(GETPOST('LOGINPLUS_BOX_ALIGN', 'aZ09'), array('left', 'center', 'right'), true) ? GETPOST('LOGINPLUS_BOX_ALIGN', 'aZ09') : 'right'),'chaine',0,'',$conf->entity)): $error++; endif;
-            if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_WIDTH',loginplusGetPostInt('LOGINPLUS_BOX_WIDTH', 0, 0, 1),'chaine',0,'',$conf->entity)): $error++; endif;
-        
-        if(!$error):$db->commit(); setEventMessages($langs->trans('loginplus_optionp_success'), null, 'mesgs');
-        else: $db->rollback(); setEventMessages($langs->trans('loginplus_optionp_error'), null, 'errors');
-        endif;
-    break;
+// Old copy of the template into the theme (before Dolibarr 21): only by an administrator, and only a copy made by LoginPlus
+if ($action == 'removeforgetpwdtpl') {
+	if (!$user->admin || !file_exists($template_forgetpwd_theme) || strpos((string) file_get_contents($template_forgetpwd_theme), 'LOGINPLUS') === false) {
+		setEventMessages($langs->trans('loginplus_AdminOtherRemoveTemplateError'), null, 'errors');
+	} elseif (dol_delete_file($template_forgetpwd_theme, 0, 1)) {
+		setEventMessages($langs->trans('loginplus_AdminOtherRemoveTemplateOk'), null, 'mesgs');
+	} else {
+		setEventMessages($langs->trans('loginplus_AdminOtherRemoveTemplateError'), null, 'errors');
+	}
+	header('Location: '.$_SERVER['PHP_SELF'].'?sec=avance');
+	exit;
+}
 
-    // LOGINBOX PARAMS
-    case 'set_loginbox':
-
-        $logo_alt = $_FILES['ldo-logo-alt'];
-        if($logo_alt['size'] > 0):
-            if ($logo_alt['name'] && !preg_match('/(\.jpeg|\.jpg|\.png)$/i', $logo_alt['name'])):
-                $error++;
-                setEventMessages($langs->trans("ErrorBadFormat"), null, 'errors');
-                break;
-            endif;
-            if (preg_match('/([^\\/:]+)$/i', $logo_alt['name'], $reg)):
-                $dirforimage = $conf->medias->multidir_output[$conf->entity].'/loginplus';
-                $nfilename = 'logo_'.dol_sanitizeFileName(str_replace(' ', '_', $reg[1]));
-                if (!is_dir($dirforimage)): dol_mkdir($dirforimage); endif;
-                $result = dol_move_uploaded_file($logo_alt['tmp_name'], $dirforimage.'/'.$nfilename, 1, 0, $logo_alt['error']);
-                if($result):
-                    if(!dolibarr_set_const($db, "LOGINPLUS_LOGOALT",$nfilename,'chaine',0,'',$conf->entity)): $error++; endif;
-                else:
-                    $error++;
-                    setEventMessages($langs->trans("Error"), null, 'errors');
-                    break;
-                endif;
-            endif;
-        endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_BACKGROUND',loginplusGetPostColor('LOGINPLUS_BOX_BACKGROUND', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_ICONCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_ICONCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_LABELCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_LABELCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_INPUTCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTCOLORFOCUS',loginplusGetPostColor('LOGINPLUS_BOX_INPUTCOLORFOCUS', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTBORDERCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_INPUTBORDERCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS',loginplusGetPostColor('LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_SUBMITBACKGROUND',loginplusGetPostColor('LOGINPLUS_BOX_SUBMITBACKGROUND', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER',loginplusGetPostColor('LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_SUBMITCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_SUBMITCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;        
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_LINKSCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_LINKSCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_SHOW_FORMLABELS',loginplusGetPostInt('LOGINPLUS_SHOW_FORMLABELS', 0, 0, 1),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_TWOFACTOR_DARKTHEME',loginplusGetPostInt('LOGINPLUS_TWOFACTOR_DARKTHEME', 0, 0, 1),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_EXTERNALBACKGROUND',loginplusGetPostColor('LOGINPLUS_BOX_EXTERNALBACKGROUND', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER',loginplusGetPostColor('LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, 'LOGINPLUS_BOX_EXTERNALCOLOR',loginplusGetPostColor('LOGINPLUS_BOX_EXTERNALCOLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-
-        if(!$error):$db->commit(); setEventMessages($langs->trans('loginplus_optionp_success'), null, 'mesgs');
-        else: $db->rollback(); endif;        
-    break;
-
-    // SECONDARY BOX PARAMS
-    case 'set_boxinfo':
-        $showsidebox = (GETPOSTISSET('LOGINPLUS_SHOW_SECONDARYBOX') && GETPOST('LOGINPLUS_SHOW_SECONDARYBOX','aZ09') == 'on')?1:0;
-        if(!dolibarr_set_const($db, "LOGINPLUS_SHOW_SECONDARYBOX",$showsidebox,'chaine',0,'',$conf->entity)): $error++; endif;
-        
-        $showsideboxshadow = (GETPOSTISSET('LOGINPLUS_SECONDARYBOX_SHADOW') && GETPOST('LOGINPLUS_SECONDARYBOX_SHADOW','aZ09') == 'on')?1:0;
-        if(!dolibarr_set_const($db, "LOGINPLUS_SECONDARYBOX_SHADOW",$showsideboxshadow,'chaine',0,'',$conf->entity)): $error++; endif;
-
-        if(!dolibarr_set_const($db, 'LOGINPLUS_IMAGE_COLOR',loginplusGetPostColor('LOGINPLUS_IMAGE_COLOR', '#ffffff'),'chaine',0,'',$conf->entity)): $error++; endif;
-        $background_image = $_FILES['ldo-imageside'];
-        if($background_image['size'] > 0):
-            if ($background_image['name'] && !preg_match('/(\.jpeg|\.jpg|\.png)$/i', $background_image['name'])):
-                $error++;
-                setEventMessages($langs->trans("ErrorBadFormat"), null, 'errors');
-                break;
-            endif;
-            if (preg_match('/([^\\/:]+)$/i', $background_image['name'], $reg)):
-                $dirforimage = $conf->medias->multidir_output[$conf->entity].'/loginplus';
-                $nfilename = 'side_'.dol_sanitizeFileName(str_replace(' ', '_', $reg[1]));
-                if (!is_dir($dirforimage)): dol_mkdir($dirforimage); endif;
-                $result = dol_move_uploaded_file($background_image['tmp_name'], $dirforimage.'/'.$nfilename, 1, 0, $background_image['error']);
-                if($result):
-                    if(!dolibarr_set_const($db, "LOGINPLUS_SIDEBG_IMAGEKEY",$nfilename,'chaine',0,'',$conf->entity)): $error++; endif;
-                else:
-                    $error++;
-                    setEventMessages($langs->trans("Error"), null, 'errors');
-                    break;
-                endif;
-            endif;
-        endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_IMAGE_OPACITY",loginplusGetPostInt('LOGINPLUS_IMAGE_OPACITY', 0, 0, 100),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_TITLE",trim(GETPOST('LOGINPLUS_TXT_TITLE', 'alphanohtml')),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_TITLECOLOR",loginplusGetPostColor('LOGINPLUS_TXT_TITLECOLOR', '#000000'),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_CONTENT",trim(GETPOST('LOGINPLUS_TXT_CONTENT', 'alphanohtml')),'chaine',0,'',$conf->entity)): $error++; endif;
-        if(!dolibarr_set_const($db, "LOGINPLUS_TXT_CONTENTCOLOR",loginplusGetPostColor('LOGINPLUS_TXT_CONTENTCOLOR', '#000000'),'chaine',0,'',$conf->entity)): $error++; endif;
-
-        if(!$error):$db->commit(); setEventMessages($langs->trans('loginplus_optionp_success'), null, 'mesgs');
-        else: $db->rollback(); endif;
-    break;
-
-    // REMOVE IMAGE
-    case 'removeimage':
-        $imagetype = GETPOST('key','aZ09');
-        // Only the image constants of the module can be cleared
-        if(!in_array($imagetype, array('LOGINPLUS_BG_IMAGEKEY', 'LOGINPLUS_LOGOALT', 'LOGINPLUS_SIDEBG_IMAGEKEY'), true)): $imagetype = ''; endif;
-        if(!empty($imagetype) && !empty(getDolGlobalString($imagetype))):
-
-            $filetodel = $conf->medias->multidir_output[$conf->entity].'/loginplus/'.basename(getDolGlobalString($imagetype));
-            if(file_exists($filetodel)):
-                dol_delete_file($filetodel);
-            endif;
-            if(!dolibarr_set_const($db, $imagetype,'','chaine',0,'',$conf->entity)): $error++; endif;
-
-            if(!$error):$db->commit(); setEventMessages($langs->trans('loginplus_optionp_success'), null, 'mesgs');
-            else: $db->rollback(); 
-            endif;
-        endif;
-    break;
-
-    // ADD FORGOTTENPASSWORD TPL
-    case 'removeforgetpwdtpl':
-        // Old copy of the template into the theme (before Dolibarr 21): only by an administrator, and only a copy made by LoginPlus
-        if(!$user->admin || !file_exists($template_forgetpwd_theme) || strpos((string) file_get_contents($template_forgetpwd_theme), 'LOGINPLUS') === false):
-            setEventMessages($langs->trans('loginplus_AdminOtherRemoveTemplateError'), null, 'errors');
-            break;
-        endif;
-        if(dol_delete_file($template_forgetpwd_theme, 0, 1)): setEventMessages($langs->trans('loginplus_AdminOtherRemoveTemplateOk'), null, 'mesgs');
-        else: setEventMessages($langs->trans('loginplus_AdminOtherRemoveTemplateError'), null, 'errors');
-        endif;
-    break;
-
-endswitch;
-
-// $form=new Form($db);
 /***************************************************
 * VIEW
 ****************************************************/
 
-$array_js = array(
-    '/loginplus/js/coloris.min.js',
-);
-$array_css = array(
-    '/loginplus/css/coloris.min.css',
-    '/loginplus/css/dolpgs.css',
-);
+// Images
+$urlimage = function ($constname) {
+	return getDolGlobalString($constname) ? DOL_URL_ROOT.'/viewimage.php?modulepart=medias&file='.urlencode('loginplus/'.getDolGlobalString($constname)) : '';
+};
+$urlbgimage = $urlimage('LOGINPLUS_BG_IMAGEKEY');
+$urlsideimage = $urlimage('LOGINPLUS_SIDEBG_IMAGEKEY');
+$urllogoalt = $urlimage('LOGINPLUS_LOGOALT');
+$urllogocompany = '';
+if (!empty($mysoc->logo) && is_readable($conf->mycompany->dir_output.'/logos/'.$mysoc->logo)) {
+	$urllogocompany = DOL_URL_ROOT.'/viewimage.php?cache=1&modulepart=mycompany&file='.urlencode('logos/'.$mysoc->logo);
+} elseif (!empty($mysoc->logo_squarred_small) && is_readable($conf->mycompany->dir_output.'/logos/thumbs/'.$mysoc->logo_squarred_small)) {
+	$urllogocompany = DOL_URL_ROOT.'/viewimage.php?cache=1&modulepart=mycompany&file='.urlencode('logos/thumbs/'.$mysoc->logo_squarred_small);
+} elseif (is_readable(DOL_DOCUMENT_ROOT.'/theme/dolibarr_logo.svg')) {
+	$urllogocompany = DOL_URL_ROOT.'/theme/dolibarr_logo.svg';
+}
 
-llxHeader('',$langs->transnoentities('loginplus_optionp_title').' :: '.$langs->transnoentities('Module300316Name'),'','','','',$array_js,$array_css,'','loginplus setup'); ?>
+// Shapes (SVG content for the live preview)
+$shapes = array('no' => array('type' => 'none'));
+foreach ($loginplus_static->shapes as $shapekey => $shapeinfos) {
+	$shapes[$shapekey] = array('type' => $shapeinfos['type']);
+	if ($shapeinfos['type'] == 'svg' && is_readable(dol_buildpath('/loginplus/svg/'.$shapekey.'.svg'))) {
+		$shapes[$shapekey]['svg'] = preg_replace('/<\?xml[^>]*\?>/', '', (string) file_get_contents(dol_buildpath('/loginplus/svg/'.$shapekey.'.svg')));
+	}
+}
+$currentshape = getDolGlobalString('LOGINPLUS_SHAPE_PATH');
+if (!isset($shapes[$currentshape])): $currentshape = 'no'; endif;
 
-<?php 
-// FOR PREVIEW ONLY
-$calc_radius = intval(getDolGlobalInt('LOGINPLUS_BOX_RADIUS')) / 2;
+$istwofactor = isModEnabled('twofactorauth');
+$main_authentication = isset($conf->file->main_authentication) ? $conf->file->main_authentication : '';
+$hasexternal = ((getDolGlobalInt('MAIN_AUTHENTICATION_OIDC_ON') > 0 && preg_match('/openid/', $main_authentication)) || preg_match('/google/', $main_authentication));
+
+/**
+ * Color field of the setup form
+ *
+ * @param	string	$constname	Constant
+ * @param	string	$label		Label
+ * @param	string	$cssvar		CSS variable of the login page (empty if none)
+ * @param	bool	$alpha		Transparency allowed
+ * @param	string	$layout		'row' (label on the left) or 'field' (label above)
+ * @return	string				HTML
+ */
+function loginplusColorField($constname, $label, $cssvar, $alpha = false, $layout = 'row')
+{
+	$input = '<input type="text" class="lpa-color'.($alpha ? ' alpha' : '').'" name="'.$constname.'" id="'.$constname.'" value="'.dol_escape_htmltag(getDolGlobalString($constname)).'"'.($cssvar ? ' data-var="'.$cssvar.'"' : '').' data-coloris spellcheck="false" autocomplete="off">';
+	if ($layout == 'field') {
+		return '<div class="lpa-field"><label for="'.$constname.'"><span>'.$label.'</span></label>'.$input.'</div>';
+	}
+	return '<div class="crow"><label for="'.$constname.'">'.$label.'</label>'.$input.'</div>';
+}
+
+/**
+ * Color of the detail of the form: label and color, marked when it no longer follows the base colors
+ *
+ * @param	string	$constname	Name of the constant
+ * @param	string	$label		Label
+ * @param	string	$cssvar		CSS variable of the login page
+ * @param	bool	$alpha		Color with transparency
+ * @return	string				HTML
+ */
+function loginplusColorChip($constname, $label, $cssvar, $alpha = false)
+{
+	return '<div class="crow lpa-drow">'.substr(loginplusColorField($constname, $label, $cssvar, $alpha), strlen('<div class="crow">'));
+}
+
+/**
+ * Most used color among some constants (the first one wins when there is no majority)
+ *
+ * @param	string[]	$constnames		Names of the constants
+ * @return	string						Color
+ */
+function loginplusMostUsed($constnames)
+{
+	$count = array();
+	foreach ($constnames as $constname) {
+		$value = strtolower(getDolGlobalString($constname));
+		if (preg_match('/^#[0-9a-f]{6}$/', $value)) {
+			$count[$value] = (isset($count[$value]) ? $count[$value] : 0) + 1;
+		}
+	}
+	if (empty($count)) {
+		return '';
+	}
+	// Keys keep their insertion order: the first color with the max count wins
+	$max = max($count);
+	foreach ($count as $value => $nb) {
+		if ($nb == $max) {
+			return $value;
+		}
+	}
+	return '';
+}
+
+/**
+ * Image field of the setup form (current image, choose a file, remove)
+ *
+ * @param	string	$field		Name of the file field
+ * @param	string	$url		URL of the current image
+ * @param	string	$constname	Constant that keeps the file name
+ * @param	string	$thumbclass	More CSS class of the thumbnail
+ * @return	string				HTML
+ */
+function loginplusImageField($field, $url, $constname, $thumbclass = '')
+{
+	global $langs;
+
+	$out = '<div class="lpa-image" data-image="'.$field.'" data-saved="'.dol_escape_htmltag($url).'">';
+	$out .= '<div class="thumb '.$thumbclass.'"'.($url ? ' style="background-image: url(\''.dol_escape_htmltag($url).'\');"' : '').'>'.($url ? '' : $langs->trans('lpaNoImage')).'</div>';
+	$out .= '<div>';
+	$out .= '<div class="acts">';
+	$out .= '<label class="lpa-btn small" for="'.$field.'">'.$langs->trans('lpaChooseImage').'</label>';
+	$out .= '<button type="button" class="lpa-btn small ghost" data-remove="'.$field.'"'.($url ? '' : ' hidden').'>'.$langs->trans('lpaRemoveImage').'</button>';
+	$out .= '</div>';
+	$out .= '<span class="name">'.dol_escape_htmltag(getDolGlobalString($constname)).'</span>';
+	$out .= '<input type="file" name="'.$field.'" id="'.$field.'" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">';
+	$out .= '<input type="hidden" name="remove_'.$field.'" value="0">';
+	$out .= '</div>';
+	$out .= '</div>';
+
+	return $out;
+}
+
+/**
+ * Section of the inspector (accordion)
+ *
+ * @param	string	$key		Key of the section
+ * @param	string	$icon		Icon
+ * @param	string	$title		Title
+ * @param	bool	$open		Opened
+ * @return	string				HTML (opening tags)
+ */
+function loginplusSectionStart($key, $icon, $title, $open)
+{
+	$out = '<div class="lpa-sec'.($open ? ' open' : '').'" data-sec="'.$key.'">';
+	$out .= '<button type="button" aria-expanded="'.($open ? 'true' : 'false').'" aria-controls="lpa-sec-'.$key.'">';
+	$out .= loginplusIcon($icon, 'ico').'<h3>'.$title.'</h3><span class="sum" data-sum="'.$key.'"></span>'.loginplusIcon('chev', 'chev');
+	$out .= '</button>';
+	$out .= '<div class="lpa-sec-body" id="lpa-sec-'.$key.'">';
+	return $out;
+}
+
+$array_js = array_map('loginplusAsset', array('/loginplus/js/coloris.min.js', '/loginplus/js/lpa-select.js', '/loginplus/js/studio.js', '/loginplus/js/studio-direct.js'));
+$array_css = array_map('loginplusAsset', array('/loginplus/css/coloris.min.css', '/loginplus/css/admin.css'));
+
+llxHeader('', $langs->transnoentities('lpaTabDesign').' - '.$langs->transnoentities('Module300316Name'), '', '', 0, 0, $array_js, $array_css, '', 'mod-loginplus lpa-page page-admin-setup');
+
+$studioconfig = array(
+	'preview' => dol_buildpath('/loginplus/admin/preview.php', 1),
+	'shapes' => $shapes,
+	'logoCompany' => $urllogocompany,
+	'hasExternal' => $hasexternal ? 1 : 0,
+	'labels' => array(
+		'saved' => $langs->transnoentities('lpaAllSaved'),
+		'dirtyOne' => $langs->transnoentities('lpaDirtyOne'),
+		'dirtyMany' => $langs->transnoentities('lpaDirtyMany'),
+		'leave' => $langs->transnoentities('lpaLeaveUnsaved'),
+		'clickToEdit' => $langs->transnoentities('lpaClickToEdit'),
+		'editPart' => $langs->transnoentities('lpaEditPart'),
+		'eyedropper' => $langs->transnoentities('lpaEyedropper'),
+		'chipAuto' => $langs->transnoentities('lpaChipAuto'),
+		'chipCustom' => $langs->transnoentities('lpaChipCustom'),
+		'chipNone' => $langs->transnoentities('lpaChipNone'),
+		'chipOne' => $langs->transnoentities('lpaChipOne'),
+		'chipMany' => $langs->transnoentities('lpaChipMany'),
+		'chipCountOne' => $langs->transnoentities('lpaChipCountOne'),
+		'chipCountMany' => $langs->transnoentities('lpaChipCountMany'),
+		'direct' => array(
+			'move' => $langs->transnoentities('lpaDirectMove'),
+			'moveTip' => $langs->transnoentities('lpaDirectMoveTip'),
+			'gapTip' => $langs->transnoentities('lpaDirectGapTip'),
+			'radiusTip' => $langs->transnoentities('lpaDirectRadiusTip'),
+			'widthTip' => $langs->transnoentities('lpaDirectWidthTip'),
+			'textTip' => $langs->transnoentities('lpaDirectTextTip'),
+			'dropLogo' => $langs->transnoentities('lpaDirectDropLogo'),
+			'dropSide' => $langs->transnoentities('lpaDirectDropSide'),
+			'dropBg' => $langs->transnoentities('lpaDirectDropBg'),
+			'dropBad' => $langs->transnoentities('lpaDirectDropBad'),
+			'narrow' => $langs->transnoentities('lpaBoxWidthStandard'),
+			'wide' => $langs->transnoentities('lpaBoxWidthLarge'),
+		),
+		'noImage' => $langs->transnoentities('lpaNoImage'),
+		'sec' => array(
+			'fond' => $langs->transnoentities('lpaSecBackground'),
+			'formulaire' => $langs->transnoentities('lpaSecForm'),
+			'encart' => $langs->transnoentities('lpaSecSideBox'),
+			'logo' => $langs->transnoentities('lpaSecLogo'),
+		),
+		'templates' => array(
+			'template_one' => $langs->transnoentities('lpaTemplateOne'),
+			'template_two' => $langs->transnoentities('lpaTemplateTwo'),
+		),
+		'align' => array(
+			'left' => $langs->transnoentities('lpaAlignLeft'),
+			'center' => $langs->transnoentities('lpaAlignCenter'),
+			'right' => $langs->transnoentities('lpaAlignRight'),
+		),
+		'shown' => $langs->transnoentities('lpaShown'),
+		'hidden' => $langs->transnoentities('lpaHidden'),
+		'noShape' => $langs->transnoentities('lpaNoShape'),
+		'labelsIcons' => $langs->transnoentities('lpaLabelsIcons'),
+		'labelsFull' => $langs->transnoentities('lpaLabelsFull'),
+		'logoCompany' => $langs->transnoentities('lpaLogoCompany'),
+		'logoAlt' => $langs->transnoentities('lpaLogoAlt'),
+	),
+);
 ?>
-<style type="text/css" id="loginplus-styles">
-:root {
-    --loginplus-bg-color: <?php echo LoginPlus::cssColor('LOGINPLUS_BG_COLOR'); ?>;
-    --loginplus-bg-imageopacity: <?php echo getDolGlobalInt('LOGINPLUS_BG_IMAGEOPACITY') / 100; ?>;
-    --loginplus-shape-color: <?php echo LoginPlus::cssColor('LOGINPLUS_SHAPE_COLOR'); ?>;
-    --loginplus-box-background: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_BACKGROUND'); ?>;
-    --loginplus-box-radius: <?php echo $calc_radius.'px'; ?>;
-    --loginplus-box-iconcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_ICONCOLOR'); ?>;
-    --loginplus-box-labelcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_LABELCOLOR'); ?>;
-    --loginplus-box-inputcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_INPUTCOLOR'); ?>;
-    --loginplus-box-inputcolorfocus: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_INPUTCOLORFOCUS'); ?>;
-    --loginplus-box-submitbackground: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_SUBMITBACKGROUND'); ?>;
-    --loginplus-box-submitcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_SUBMITCOLOR'); ?>;   
-    --loginplus-box-submitbackgroundhover: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER'); ?>;
-    --loginplus-box-inputbackground: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_INPUTBACKGROUND'); ?>; 
-    --loginplus-box-inputborder: <?php echo getDolGlobalInt('LOGINPLUS_BOX_INPUTBORDER').'px'; ?>;
-    --loginplus-box-inputbordercolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_INPUTBORDERCOLOR'); ?>; 
-    --loginplus-box-inputbordercolorfocus: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS'); ?>; 
-    --loginplus-box-linkscolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_LINKSCOLOR'); ?>;
-    --loginplus-box-margin: <?php echo getDolGlobalInt('LOGINPLUS_BOX_MARGIN').'px'; ?>;
-    --loginplus-image-color: <?php echo LoginPlus::cssColor('LOGINPLUS_IMAGE_COLOR'); ?>;
-    --loginplus-txt-titlecolor: <?php echo LoginPlus::cssColor('LOGINPLUS_TXT_TITLECOLOR'); ?>;
-    --loginplus-txt-contentcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_TXT_CONTENTCOLOR'); ?>;
-    --loginplus-image-opacity: <?php echo getDolGlobalInt('LOGINPLUS_IMAGE_OPACITY') / 100; ?>;
-    --loginplus-box-externalbackground: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_EXTERNALBACKGROUND'); ?>;
-    --loginplus-box-externalcolor: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_EXTERNALCOLOR'); ?>;   
-    --loginplus-box-externalbackgroundhover: <?php echo LoginPlus::cssColor('LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER'); ?>;
-</style>
+<div class="lpa" id="lpa-design">
+	<?php echo loginplusAdminHeader('design'); ?>
 
-<div class="doladmin">
+	<div class="lpa-frame">
+	<form id="lpa-studio" method="post" enctype="multipart/form-data" action="<?php echo $_SERVER['PHP_SELF']; ?>" data-config="<?php echo dol_escape_htmltag(json_encode($studioconfig)); ?>">
+		<input type="hidden" name="token" value="<?php echo newToken(); ?>">
+		<input type="hidden" name="action" value="save">
+		<input type="hidden" name="sec" id="lpa-opensec" value="<?php echo dol_escape_htmltag($opensec); ?>">
 
-    <!--  -->
-    <div id="doladmin-content">
-        <?php 
-        $linkback = '<a href="'.DOL_URL_ROOT.'/admin/modules.php?restore_lastsearch_values=1">'.$langs->trans("BackToModuleList").'</a>';
-        print load_fiche_titre($langs->trans("loginplus_optionp_title"), $linkback, 'title_setup'); ?>
+		<div class="lpa-studio-bar">
+			<input type="hidden" name="LOGINPLUS_ACTIVELOGINTPL" value="0">
+			<label class="lpa-inline"><span class="lpa-switch"><input type="checkbox" name="LOGINPLUS_ACTIVELOGINTPL" id="lpa-active" value="1"<?php echo getDolGlobalInt('LOGINPLUS_ACTIVELOGINTPL') ? ' checked' : ''; ?>><span></span></span> <?php echo $langs->trans('lpaUseDesign'); ?></label>
+			<span class="lpa-lbl"><?php echo $langs->trans('lpaScreen'); ?></span>
+			<div class="lpa-seg" id="lpa-screen" role="group" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaScreen')); ?>">
+				<button type="button" data-v="login" aria-pressed="true"><?php echo $langs->trans('lpaScreenLogin'); ?></button>
+				<button type="button" data-v="forgot" aria-pressed="false"><?php echo $langs->trans('lpaScreenForgot'); ?></button>
+				<button type="button" data-v="totp" aria-pressed="false"><?php echo $langs->trans('lpaScreenTotp'); ?></button>
+				<button type="button" data-v="error" aria-pressed="false"><?php echo $langs->trans('lpaScreenError'); ?></button>
+				<button type="button" data-v="maintenance" aria-pressed="false"><?php echo $langs->trans('lpaScreenMaintenance'); ?></button>
+			</div>
+			<span class="lpa-grow"></span>
+			<div class="lpa-seg" id="lpa-devices" role="group" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaDevice')); ?>">
+				<button type="button" data-v="desktop" aria-pressed="true" title="<?php echo dol_escape_htmltag($langs->trans('lpaDeviceDesktop')); ?>"><?php echo loginplusIcon('desktop', ''); ?><span class="lpa-sr"><?php echo $langs->trans('lpaDeviceDesktop'); ?></span></button>
+				<button type="button" data-v="tablet" aria-pressed="false" title="<?php echo dol_escape_htmltag($langs->trans('lpaDeviceTablet')); ?>"><?php echo loginplusIcon('tablet', ''); ?><span class="lpa-sr"><?php echo $langs->trans('lpaDeviceTablet'); ?></span></button>
+				<button type="button" data-v="mobile" aria-pressed="false" title="<?php echo dol_escape_htmltag($langs->trans('lpaDeviceMobile')); ?>"><?php echo loginplusIcon('mobile', ''); ?><span class="lpa-sr"><?php echo $langs->trans('lpaDeviceMobile'); ?></span></button>
+			</div>
+		</div>
 
-        <div class="doladmin-flex-wrapper" id="loginplusadmin-content">
+		<div class="lpa-studio-main" id="lpa-main">
+			<div class="lpa-bench">
+				<div class="lpa-stage" id="lpa-stage">
+					<div class="lpa-device desktop" id="lpa-device">
+						<div class="lpa-chrome"><i></i><i></i><i></i><b><?php echo dol_escape_htmltag(parse_url(DOL_MAIN_URL_ROOT, PHP_URL_HOST) ?: $_SERVER['HTTP_HOST']); ?></b></div>
+						<iframe id="lpa-preview" title="<?php echo dol_escape_htmltag($langs->trans('lpaPreviewTitle')); ?>" src="<?php echo dol_buildpath('/loginplus/admin/preview.php', 1).'?screen=login'; ?>" width="1280" height="800"></iframe>
+					</div>
+					<div class="lpa-veil<?php echo getDolGlobalInt('LOGINPLUS_ACTIVELOGINTPL') ? '' : ' on'; ?>" id="lpa-veil"><div><b><?php echo $langs->trans('lpaDesignNotUsed'); ?></b><br><span class="lpa-hint"><?php echo $langs->trans('lpaDesignNotUsedDesc'); ?></span></div></div>
+				</div>
+				<div class="lpa-bench-foot">
+					<span id="lpa-hovertip"><?php echo $langs->trans('lpaClickToEdit'); ?></span>
+					<span><?php echo $langs->trans('lpaPreviewSize'); ?> <b id="lpa-size">1280 × 800</b></span>
+				</div>
+			</div>
 
-            <!-- COL FOR MENU -->
-            <div class="doladmin-col-menu">
-                <?php echo lp_showAdminMenu('setup', $user); ?>
-            </div>
+			<aside class="lpa-inspector" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaSettings')); ?>">
+				<div class="lpa-insp-scroll" id="lpa-insp">
 
-            <!-- COL FOR PARAMS -->
-            <div class="doladmin-col-params">
+					<?php // LAYOUT
+					echo loginplusSectionStart('mise', 'layout', $langs->trans('lpaSecLayout'), $opensec == 'mise'); ?>
+						<?php
+						$curtpl = getDolGlobalString('LOGINPLUS_TEMPLATE', 'template_one') == 'template_two' ? 'template_two' : 'template_one';
+						$curalign = getDolGlobalString('LOGINPLUS_BOX_ALIGN', 'right');
+						if (!in_array($curalign, array('left', 'center', 'right'), true)): $curalign = 'right'; endif;
+						// Distance from the edge: 20 to 160px for the floating box (20px at least in newloginplus.css), 0 to 160px for the fixed panel (also in studio.js)
+						$minmargin = $curtpl == 'template_two' ? 0 : 20;
+						?>
+						<div class="lpa-layout" id="lpa-layout" data-template="<?php echo $curtpl; ?>" data-align="<?php echo $curalign; ?>">
+							<div class="lpa-field"><span><?php echo $langs->trans('lpaStructure'); ?></span>
+								<div class="lpa-cards">
+									<label class="lpa-card"><input type="radio" name="LOGINPLUS_TEMPLATE" value="template_one"<?php echo $curtpl == 'template_one' ? ' checked' : ''; ?>><div class="mini"><i class="lpa-mini-box"></i></div><?php echo $langs->trans('lpaTemplateOne'); ?></label>
+									<label class="lpa-card"><input type="radio" name="LOGINPLUS_TEMPLATE" value="template_two"<?php echo $curtpl == 'template_two' ? ' checked' : ''; ?>><div class="mini"><i class="lpa-mini-panel"></i></div><?php echo $langs->trans('lpaTemplateTwo'); ?></label>
+								</div>
+							</div>
+							<div class="lpa-field"><span id="lpa-pos-lbl"><?php echo $langs->trans('lpaAlign'); ?></span>
+								<div class="lpa-seg lpa-seg-full" role="radiogroup" aria-labelledby="lpa-pos-lbl">
+									<?php foreach (array('left' => 'lpaAlignLeft', 'center' => 'lpaAlignCenter', 'right' => 'lpaAlignRight') as $alignkey => $alignlabel): ?>
+										<label><input type="radio" name="LOGINPLUS_BOX_ALIGN" value="<?php echo $alignkey; ?>"<?php echo $curalign == $alignkey ? ' checked' : ''; ?>><?php echo $langs->trans($alignlabel); ?></label>
+									<?php endforeach; ?>
+								</div>
+							</div>
+							<div class="lpa-field" data-only-template="template_two"><span id="lpa-width-lbl"><?php echo $langs->trans('lpaBoxWidth'); ?></span>
+								<div class="lpa-seg lpa-seg-full" role="radiogroup" aria-labelledby="lpa-width-lbl">
+									<label><input type="radio" name="LOGINPLUS_BOX_WIDTH" value="0"<?php echo getDolGlobalInt('LOGINPLUS_BOX_WIDTH') ? '' : ' checked'; ?>><?php echo $langs->trans('lpaBoxWidthStandard'); ?> <small>¼</small></label>
+									<label><input type="radio" name="LOGINPLUS_BOX_WIDTH" value="1"<?php echo getDolGlobalInt('LOGINPLUS_BOX_WIDTH') ? ' checked' : ''; ?>><?php echo $langs->trans('lpaBoxWidthLarge'); ?> <small>½</small></label>
+								</div>
+							</div>
+							<label class="lpa-field" data-only-margin><span><?php echo $langs->trans('lpaMargin'); ?></span><div class="lpa-range"><input type="range" class="noborderfocus" name="LOGINPLUS_BOX_MARGIN" min="<?php echo $minmargin; ?>" max="160" step="1" value="<?php echo min(160, max($minmargin, getDolGlobalInt('LOGINPLUS_BOX_MARGIN'))); ?>" data-var="--loginplus-box-margin" data-unit="px"><output></output></div></label>
+						</div>
+					</div></div>
 
-                <div class="doladmin-card with-topmenu">
+					<?php // BACKGROUND
+					echo loginplusSectionStart('fond', 'fill', $langs->trans('lpaSecBackground'), $opensec == 'fond'); ?>
+						<?php echo loginplusColorField('LOGINPLUS_BG_COLOR', $langs->trans('lpaColor'), '--loginplus-bg-color', false, 'field'); ?>
+						<div class="lpa-field"><span><?php echo $langs->trans('lpaImage'); ?></span><?php echo loginplusImageField('bgimage', $urlbgimage, 'LOGINPLUS_BG_IMAGEKEY'); ?></div>
+						<label class="lpa-field" data-only-image="bgimage"><span><?php echo $langs->trans('lpaImageOpacity'); ?></span><div class="lpa-range"><input type="range" class="noborderfocus" name="LOGINPLUS_BG_IMAGEOPACITY" min="0" max="100" step="1" value="<?php echo getDolGlobalInt('LOGINPLUS_BG_IMAGEOPACITY', 100); ?>" data-var="--loginplus-bg-imageopacity" data-scale="0.01" data-unit="%"><output></output></div></label>
+						<?php
+						// Shapes grouped by family; for each shape, the two orientations (LOGINPLUS_SHAPE_ALT = 0 / 1)
+						$orlabels = array('right' => 'lpaAlignRight', 'left' => 'lpaAlignLeft', 'top' => 'lpaShapeTop', 'bottom' => 'lpaShapeBottom', 'narrow' => 'lpaShapeNarrow', 'wide' => 'lpaShapeWide', 'small' => 'lpaShapeSmall', 'large' => 'lpaShapeLarge', 'normal' => 'lpaShapeNormal', 'turned' => 'lpaShapeTurned');
+						$shapefamilies = array(
+							'split' => array('split' => array('right', 'left'), 'split_minus' => array('narrow', 'wide')),
+							'diagonal' => array('diagonal_asc' => array('right', 'left'), 'diagonal_desc' => array('right', 'left')),
+							'triangle' => array('corner_tl' => array('left', 'right'), 'corner_bl' => array('left', 'right'), 'semicorner_tl' => array('left', 'right'), 'semicorner_bl' => array('left', 'right')),
+							'wave' => array('wave-1' => array('bottom', 'top'), 'wave-2' => array('bottom', 'top'), 'wave-3' => array('bottom', 'top')),
+							'bar' => array('bar-1' => array('bottom', 'top'), 'bar-2' => array('bottom', 'top')),
+							'free' => array('circle' => array('small', 'large'), 'blob' => array('normal', 'turned')),
+						);
+						// A shape of the class not listed above goes with the free shapes
+						foreach ($shapes as $shapekey => $shapeinfos) {
+							$listed = ($shapekey == 'no');
+							foreach ($shapefamilies as $familyshapes) {
+								$listed = $listed || isset($familyshapes[$shapekey]);
+							}
+							if (!$listed) {
+								$shapefamilies['free'][$shapekey] = array('normal', 'turned');
+							}
+						}
+						$curor = array('normal', 'turned');
+						foreach ($shapefamilies as $familyshapes) {
+							if (isset($familyshapes[$currentshape])): $curor = $familyshapes[$currentshape]; endif;
+						}
+						$shapetile = function ($shapekey, $shapeinfos, $or) use ($langs, $currentshape, $orlabels) {
+							$label = $shapekey == 'no' ? $langs->trans('lpaNoShape') : $langs->trans('loginplus_shape_'.$shapekey);
+							$out = '<label class="lpa-shp '.($shapekey == 'no' ? 'none' : dol_escape_htmltag($shapekey)).'" title="'.dol_escape_htmltag($label).'">';
+							$out .= '<input type="radio" name="LOGINPLUS_SHAPE_PATH" value="'.dol_escape_htmltag($shapekey).'"'.($currentshape == $shapekey ? ' checked' : '');
+							$out .= ' data-o0="'.dol_escape_htmltag($langs->trans($orlabels[$or[0]])).'" data-o1="'.dol_escape_htmltag($langs->trans($orlabels[$or[1]])).'">';
+							$out .= '<span class="lpa-sr">'.$label.'</span>';
+							if ($shapeinfos['type'] == 'clip'): $out .= '<i></i>'; elseif (!empty($shapeinfos['svg'])): $out .= $shapeinfos['svg']; endif;
+							return $out.'</label>';
+						};
+						?>
+						<div class="lpa-field"><span id="lpa-shape-lbl"><?php echo $langs->trans('lpaShape'); ?></span>
+							<div class="lpa-shapes" role="radiogroup" aria-labelledby="lpa-shape-lbl" data-alt="<?php echo getDolGlobalInt('LOGINPLUS_SHAPE_ALT') ? 1 : 0; ?>">
+								<div class="lpa-shp-group"><span class="lpa-shp-fam"><?php echo $langs->trans('lpaShapeFamilyNone'); ?></span><div class="lpa-shp-row"><?php echo $shapetile('no', $shapes['no'], array('normal', 'turned')); ?></div></div>
+								<?php foreach ($shapefamilies as $family => $familyshapes):
+									$tiles = '';
+									foreach ($familyshapes as $shapekey => $or) {
+										if (isset($shapes[$shapekey])): $tiles .= $shapetile($shapekey, $shapes[$shapekey], $or); endif;
+									}
+									if ($tiles === ''): continue; endif; ?>
+									<div class="lpa-shp-group"><span class="lpa-shp-fam"><?php echo $langs->trans('lpaShapeFamily'.ucfirst($family)); ?></span><div class="lpa-shp-row"><?php echo $tiles; ?></div></div>
+								<?php endforeach; ?>
+							</div>
+						</div>
+						<div class="lpa-two" data-only-shape="1">
+							<?php echo loginplusColorField('LOGINPLUS_SHAPE_COLOR', $langs->trans('lpaShapeColor'), '--loginplus-shape-color', true, 'field'); ?>
+							<div class="lpa-field"><span id="lpa-shapeor-lbl"><?php echo $langs->trans('lpaShapeDirection'); ?></span>
+								<div class="lpa-seg lpa-seg-full" role="radiogroup" aria-labelledby="lpa-shapeor-lbl">
+									<label><input type="radio" name="LOGINPLUS_SHAPE_ALT" value="0"<?php echo getDolGlobalInt('LOGINPLUS_SHAPE_ALT') ? '' : ' checked'; ?>><span data-shape-or="0"><?php echo $langs->trans($orlabels[$curor[0]]); ?></span></label>
+									<label><input type="radio" name="LOGINPLUS_SHAPE_ALT" value="1"<?php echo getDolGlobalInt('LOGINPLUS_SHAPE_ALT') ? ' checked' : ''; ?>><span data-shape-or="1"><?php echo $langs->trans($orlabels[$curor[1]]); ?></span></label>
+								</div>
+							</div>
+						</div>
+					</div></div>
 
-                    <?php $loginmenu = array(
-                        array('optiontype' => 'background', 'icon' => 'fas fa-fill-drip','title' => $langs->trans('loginplus_AdminBackgroundStepTitle'),'description' => $langs->trans('loginplus_AdminBackgroundStepDesc')),
-                        array('optiontype' => 'template', 'icon' => 'fas fa-columns','title' => $langs->trans('loginplus_AdminTemplateStepTitle'),'description' => $langs->trans('loginplus_AdminTemplateStepDesc')),
-                        array('optiontype' => 'box', 'icon' => 'fas fa-unlock-alt','title' => $langs->trans('loginplus_AdminLoginBoxStepTitle'),'description' => $langs->trans('loginplus_AdminLoginBoxStepDesc')),
-                        array('optiontype' => 'boxinfo', 'icon' => 'fas fa-info-circle','title' => $langs->trans('loginplus_AdminBoxInfoStepTitle'),'description' => $langs->trans('loginplus_AdminBoxInfoStepDesc')),
-                        array('optiontype' => 'other', 'icon' => 'fas fa-cog','title' => $langs->trans('loginplus_AdminOtherStepTitle'),'description' => $langs->trans('loginplus_AdminOtherStepDesc')),
-                    ); ?>
-                    <nav class="doladmin-card-topmenu">
-                        <ul>
-                            <?php foreach ($loginmenu as $menukey => $menudet): ?>
-                                <li class="<?php echo ($optiontype == $menudet['optiontype'])?'active':''; ?>">
-                                    <a href="<?php echo dol_buildpath('loginplus/admin/setup.php?optiontype='.$menudet['optiontype'],1); ?>">
-                                        <i class="<?php echo $menudet['icon']; ?>"></i> <?php echo $menudet['title']; ?>
-                                    </a>
-                                </li>
-                            <?php endforeach; ?>
-                        </ul>
-                    </nav>
+					<?php // LOGIN FORM
+					echo loginplusSectionStart('formulaire', 'form', $langs->trans('lpaSecForm'), $opensec == 'formulaire'); ?>
+						<?php
+						// Base colors: the main color and the text color are not saved, they are deduced from the detail (most used value)
+						$basemain = loginplusMostUsed(array('LOGINPLUS_BOX_SUBMITBACKGROUND', 'LOGINPLUS_BOX_ICONCOLOR', 'LOGINPLUS_BOX_INPUTCOLORFOCUS', 'LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS')) ?: $colorconsts['LOGINPLUS_BOX_SUBMITBACKGROUND'];
+						$basetext = loginplusMostUsed(array('LOGINPLUS_BOX_INPUTCOLOR', 'LOGINPLUS_BOX_LABELCOLOR', 'LOGINPLUS_BOX_LINKSCOLOR')) ?: $colorconsts['LOGINPLUS_BOX_INPUTCOLOR'];
+						?>
+						<div class="lpa-colors lpa-bases">
+							<?php echo loginplusColorField('LOGINPLUS_BOX_BACKGROUND', $langs->trans('lpaBoxBackground'), '--loginplus-box-background', true); ?>
+							<div class="crow"><label for="lpa-maincolor"><?php echo $langs->trans('lpaMainColor'); ?></label><input type="text" class="lpa-color" id="lpa-maincolor" value="<?php echo dol_escape_htmltag($basemain); ?>" data-coloris spellcheck="false" autocomplete="off"></div>
+							<div class="crow"><span class="lpa-crow-lbl"><label for="lpa-textcolor"><?php echo $langs->trans('lpaTextColor'); ?></label><button type="button" class="lpa-autobtn" id="lpa-textauto" aria-pressed="false" title="<?php echo dol_escape_htmltag($langs->trans('lpaTextAutoTip')); ?>"><?php echo $langs->trans('lpaTextAuto'); ?></button></span><input type="text" class="lpa-color" id="lpa-textcolor" value="<?php echo dol_escape_htmltag($basetext); ?>" data-coloris spellcheck="false" autocomplete="off"></div>
+						</div>
+						<p class="lpa-hint"><?php echo $langs->trans('lpaMainColorDesc'); ?></p>
+						<details class="lpa-detail" id="lpa-detail">
+							<summary class="lpa-detail-head"><span><?php echo $langs->trans('lpaColorDetail'); ?></span><span class="lpa-badge-auto" id="lpa-detail-auto" title="<?php echo dol_escape_htmltag($langs->trans('lpaChipNone')); ?>" hidden><?php echo $langs->trans('lpaTextAuto'); ?></span><span class="lpa-detail-count" id="lpa-detail-count"></span></summary>
+							<div class="lpa-colors">
+								<?php
+								echo loginplusColorChip('LOGINPLUS_BOX_ICONCOLOR', $langs->trans('lpaColorIcons'), '--loginplus-box-iconcolor');
+								echo loginplusColorChip('LOGINPLUS_BOX_LABELCOLOR', $langs->trans('lpaColorLabels'), '--loginplus-box-labelcolor');
+								echo loginplusColorChip('LOGINPLUS_BOX_INPUTCOLOR', $langs->trans('lpaColorInput'), '--loginplus-box-inputcolor');
+								echo loginplusColorChip('LOGINPLUS_BOX_INPUTCOLORFOCUS', $langs->trans('lpaColorInputFocus'), '--loginplus-box-inputcolorfocus');
+								echo loginplusColorChip('LOGINPLUS_BOX_INPUTBORDERCOLOR', $langs->trans('lpaColorBorder'), '--loginplus-box-inputbordercolor', true);
+								echo loginplusColorChip('LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS', $langs->trans('lpaColorBorderFocus'), '--loginplus-box-inputbordercolorfocus', true);
+								echo loginplusColorChip('LOGINPLUS_BOX_SUBMITBACKGROUND', $langs->trans('lpaColorButton'), '--loginplus-box-submitbackground', true);
+								echo loginplusColorChip('LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER', $langs->trans('lpaColorButtonHover'), '--loginplus-box-submitbackgroundhover');
+								echo loginplusColorChip('LOGINPLUS_BOX_SUBMITCOLOR', $langs->trans('lpaColorButtonText'), '--loginplus-box-submitcolor');
+								echo loginplusColorChip('LOGINPLUS_BOX_EXTERNALBACKGROUND', $langs->trans('lpaColorExternal'), '--loginplus-box-externalbackground', true);
+								echo loginplusColorChip('LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER', $langs->trans('lpaColorExternalHover'), '--loginplus-box-externalbackgroundhover');
+								echo loginplusColorChip('LOGINPLUS_BOX_EXTERNALCOLOR', $langs->trans('lpaColorExternalText'), '--loginplus-box-externalcolor');
+								echo loginplusColorChip('LOGINPLUS_BOX_LINKSCOLOR', $langs->trans('lpaColorLinks'), '--loginplus-box-linkscolor');
+								?>
+							</div>
+							<div class="lpa-detail-foot">
+								<p class="lpa-chip-name" id="lpa-chip-name" aria-live="polite"></p>
+								<button type="button" class="lpa-minibtn" id="lpa-recalc" title="<?php echo dol_escape_htmltag($langs->trans('lpaRecalcTip')); ?>"><?php echo $langs->trans('lpaRecalc'); ?></button>
+								<div class="lpa-recalc-ask" id="lpa-recalc-ask" role="group" aria-labelledby="lpa-recalc-asktxt" hidden>
+									<p id="lpa-recalc-asktxt"><?php echo $langs->trans('lpaRecalcConfirm'); ?></p>
+									<div><button type="button" class="lpa-minibtn" id="lpa-recalc-no"><?php echo $langs->trans('Cancel'); ?></button><button type="button" class="lpa-minibtn lpa-minibtn-danger" id="lpa-recalc-yes"><?php echo $langs->trans('lpaRecalcDo'); ?></button></div>
+								</div>
+							</div>
+						</details>
+						<label class="lpa-field"><span><?php echo $langs->trans('lpaRadius'); ?></span><div class="lpa-range"><input type="range" class="noborderfocus" name="LOGINPLUS_BOX_RADIUS" min="0" max="48" step="1" value="<?php echo getDolGlobalInt('LOGINPLUS_BOX_RADIUS'); ?>" data-var="--loginplus-box-radius" data-unit="px"><output></output></div></label>
+						<div class="lpa-field"><span id="lpa-formlabels-lbl"><?php echo $langs->trans('lpaFieldsDisplay'); ?></span>
+							<div class="lpa-seg lpa-seg-full" role="radiogroup" aria-labelledby="lpa-formlabels-lbl">
+								<label><input type="radio" name="LOGINPLUS_SHOW_FORMLABELS" value="0"<?php echo getDolGlobalInt('LOGINPLUS_SHOW_FORMLABELS') ? '' : ' checked'; ?>><?php echo $langs->trans('lpaLabelsIcons'); ?></label>
+								<label><input type="radio" name="LOGINPLUS_SHOW_FORMLABELS" value="1"<?php echo getDolGlobalInt('LOGINPLUS_SHOW_FORMLABELS') ? ' checked' : ''; ?>><?php echo $langs->trans('lpaLabelsFull'); ?></label>
+							</div>
+						</div>
+						<div class="lpa-field"><span id="lpa-inputstyle-lbl"><?php echo $langs->trans('lpaInputStyle'); ?></span>
+							<div class="lpa-seg lpa-seg-full" role="radiogroup" aria-labelledby="lpa-inputstyle-lbl">
+								<label><input type="radio" name="LOGINPLUS_BOX_INPUTSTYLE" value="0"<?php echo getDolGlobalInt('LOGINPLUS_BOX_INPUTSTYLE') ? '' : ' checked'; ?>><?php echo $langs->trans('lpaInputLine'); ?></label>
+								<label><input type="radio" name="LOGINPLUS_BOX_INPUTSTYLE" value="1"<?php echo getDolGlobalInt('LOGINPLUS_BOX_INPUTSTYLE') ? ' checked' : ''; ?>><?php echo $langs->trans('lpaInputBox'); ?></label>
+							</div>
+						</div>
+					</div></div>
 
-                    <?php // PARAMS FOR BACKGROUND - OK ?>
-                    <?php if($optiontype == 'background'): ?>
-                    <div class="doladmin-params-title"><?php echo $langs->trans('loginplus_AdminBackgroundStepTitle'); ?></div>
-                    <p class="doladmin-params-desc opacitymedium"><?php echo $langs->trans('loginplus_AdminBackgroundStepLongDesc'); ?></p>
-                    <div class="doladmin-card-content paddingtop" style="margin-top: 16px;">
+					<?php // SECONDARY BOX
+					echo loginplusSectionStart('encart', 'text', $langs->trans('lpaSecSideBox'), $opensec == 'encart'); ?>
+						<input type="hidden" name="LOGINPLUS_SHOW_SECONDARYBOX" value="0">
+						<label class="lpa-inline"><span class="lpa-switch"><input type="checkbox" name="LOGINPLUS_SHOW_SECONDARYBOX" value="1"<?php echo getDolGlobalInt('LOGINPLUS_SHOW_SECONDARYBOX') ? ' checked' : ''; ?>><span></span></span> <?php echo $langs->trans('lpaShowSideBox'); ?></label>
+						<div style="display:grid;gap:14px" data-only-side="1">
+							<label class="lpa-field"><span><?php echo $langs->trans('lpaSideTitle'); ?></span><input type="text" class="lpa-input" name="LOGINPLUS_TXT_TITLE" maxlength="255" value="<?php echo dol_escape_htmltag(getDolGlobalString('LOGINPLUS_TXT_TITLE')); ?>" data-text="#lpp-title"></label>
+							<label class="lpa-field"><span><?php echo $langs->trans('lpaSideText'); ?></span><textarea class="lpa-input" name="LOGINPLUS_TXT_CONTENT" rows="2" data-text="#lpp-content"><?php echo dol_escape_htmltag(getDolGlobalString('LOGINPLUS_TXT_CONTENT')); ?></textarea></label>
+							<div class="lpa-two">
+								<?php
+								echo loginplusColorField('LOGINPLUS_TXT_TITLECOLOR', $langs->trans('lpaSideTitleColor'), '--loginplus-txt-titlecolor', true, 'field');
+								echo loginplusColorField('LOGINPLUS_TXT_CONTENTCOLOR', $langs->trans('lpaSideTextColor'), '--loginplus-txt-contentcolor', true, 'field');
+								?>
+							</div>
+							<?php echo loginplusColorField('LOGINPLUS_IMAGE_COLOR', $langs->trans('lpaSideBackground'), '--loginplus-image-color', true, 'field'); ?>
+							<div class="lpa-field"><span><?php echo $langs->trans('lpaImage'); ?></span><?php echo loginplusImageField('sideimage', $urlsideimage, 'LOGINPLUS_SIDEBG_IMAGEKEY'); ?></div>
+							<label class="lpa-field" data-only-image="sideimage"><span><?php echo $langs->trans('lpaImageOpacity'); ?></span><div class="lpa-range"><input type="range" class="noborderfocus" name="LOGINPLUS_IMAGE_OPACITY" min="0" max="100" step="1" value="<?php echo getDolGlobalInt('LOGINPLUS_IMAGE_OPACITY', 100); ?>" data-var="--loginplus-image-opacity" data-scale="0.01" data-unit="%"><output></output></div></label>
+							<input type="hidden" name="LOGINPLUS_SECONDARYBOX_SHADOW" value="0">
+							<label class="lpa-inline"><span class="lpa-switch"><input type="checkbox" name="LOGINPLUS_SECONDARYBOX_SHADOW" value="1"<?php echo getDolGlobalInt('LOGINPLUS_SECONDARYBOX_SHADOW') ? ' checked' : ''; ?>><span></span></span> <?php echo $langs->trans('lpaShadow'); ?></label>
+						</div>
+					</div></div>
 
-                        <!-- PREVIEW BACKGROUND -->
-                        <?php echo $loginplus_static->preview(getDolGlobalString('LOGINPLUS_TEMPLATE'),$mysoc,1); ?> 
+					<?php // LOGO
+					echo loginplusSectionStart('logo', 'image', $langs->trans('lpaSecLogo'), $opensec == 'logo'); ?>
+						<div class="lpa-seg" role="radiogroup" aria-label="<?php echo dol_escape_htmltag($langs->trans('lpaSecLogo')); ?>">
+							<label><input type="radio" name="logomode" value="company"<?php echo $urllogoalt ? '' : ' checked'; ?>><?php echo $langs->trans('lpaLogoCompany'); ?></label>
+							<label><input type="radio" name="logomode" value="alt"<?php echo $urllogoalt ? ' checked' : ''; ?>><?php echo $langs->trans('lpaLogoAlt'); ?></label>
+						</div>
+						<div class="lpa-image" data-only-logo="company">
+							<div class="thumb logo"<?php echo $urllogocompany ? ' style="background-image: url(\''.dol_escape_htmltag($urllogocompany).'\');"' : ''; ?>><?php echo $urllogocompany ? '' : $langs->trans('lpaNoImage'); ?></div>
+							<p class="lpa-hint"><?php echo $langs->trans('lpaLogoCompanyDesc'); ?><?php if ($user->admin): ?> <a href="<?php echo DOL_URL_ROOT; ?>/admin/company.php"><?php echo $langs->trans('lpaLogoCompanyLink'); ?></a><?php endif; ?></p>
+						</div>
+						<div data-only-logo="alt"><?php echo loginplusImageField('logoimage', $urllogoalt, 'LOGINPLUS_LOGOALT', 'logo'); ?></div>
+					</div></div>
 
-                        <!-- FORM BACKGROUND -->
-                        <form enctype="multipart/form-data" action="<?php print $_SERVER["PHP_SELF"]; ?>" method="POST" class="doladmin-form">
+					<?php // ADVANCED
+					echo loginplusSectionStart('avance', 'cog', $langs->trans('lpaSecAdvanced'), $opensec == 'avance'); ?>
+						<div class="lpa-adv">
+							<input type="hidden" name="LOGINPLUS_HIDE_ALLFORM" value="0">
+							<label class="lpa-inline"><span class="lpa-switch"><input type="checkbox" name="LOGINPLUS_HIDE_ALLFORM" value="1"<?php echo getDolGlobalInt('LOGINPLUS_HIDE_ALLFORM') ? ' checked' : ''; ?>><span></span></span> <?php echo $langs->trans('lpaHideForm'); ?></label>
+							<input type="hidden" name="LOGINPLUS_SHOW_DOLILINK" value="0">
+							<label class="lpa-inline"><span class="lpa-switch"><input type="checkbox" name="LOGINPLUS_SHOW_DOLILINK" value="1"<?php echo getDolGlobalInt('LOGINPLUS_SHOW_DOLILINK') ? ' checked' : ''; ?>><span></span></span> <?php echo $langs->trans('lpaShowVersion'); ?></label>
+							<?php if ($istwofactor): ?>
+								<input type="hidden" name="LOGINPLUS_TWOFACTOR_DARKTHEME" value="0">
+								<label class="lpa-inline"><span class="lpa-switch"><input type="checkbox" name="LOGINPLUS_TWOFACTOR_DARKTHEME" value="1"<?php echo getDolGlobalInt('LOGINPLUS_TWOFACTOR_DARKTHEME') ? ' checked' : ''; ?>><span></span></span> <?php echo $langs->trans('lpaTwoFactorDark'); ?></label>
+							<?php endif; ?>
+						</div>
+						<div class="lpa-field"><span><?php echo $langs->trans('lpaExternalButtons'); ?></span>
+							<label class="lpa-inline"><span class="lpa-switch"><input type="checkbox" id="lpa-showexternal"<?php echo $hasexternal ? ' checked' : ''; ?>><span></span></span> <?php echo $langs->trans('lpaShowExternalInPreview'); ?></label>
+							<p class="lpa-hint"><?php echo $langs->trans('lpaExternalColorsHint'); ?></p>
+						</div>
+						<?php if (file_exists($template_forgetpwd_theme)): ?>
+							<div class="lpa-field"><span><?php echo $langs->trans('loginplus_AdminOtherForcePasswordForgottenTplTitle'); ?></span>
+								<p class="lpa-hint"><?php echo $langs->trans('loginplus_AdminOtherUnlinkPasswordForgottenTpl', $conf->theme); ?></p>
+								<?php if ($user->admin): ?>
+									<div><a class="lpa-btn small" href="<?php echo $_SERVER['PHP_SELF'].'?action=removeforgetpwdtpl&token='.newToken(); ?>"><?php echo $langs->trans('loginplus_AdminOtherUnlinkPasswordForgottenTplLink'); ?></a></div>
+								<?php else: ?>
+									<p class="lpa-hint"><?php echo $langs->trans('loginplus_AdminOnlyAdmin'); ?></p>
+								<?php endif; ?>
+							</div>
+						<?php endif; ?>
+					</div></div>
 
-                            <input type="hidden" name="action" value="set_background">
-                            <input type="hidden" name="token" value="<?php echo newToken(); ?>">
-                            <input type="hidden" name="optiontype" value="background">
-
-                            <table class="doladmin-table-simple">                                
-                                <tbody>
-                                    <tr>
-                                        <td class="doladmin-table-subtitle" colspan="2"><i class="fas fa-cog paddingright"></i> <?php echo $langs->trans('loginplus_AdminBackgroundStepTitle'); ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_option_background_color').' '.img_info($langs->trans('loginplus_option_background_color_desc')); ?></td>
-                                        <td class="right">
-                                            <input type="text" class="preview-input coloris" data-property="--loginplus-bg-color" name="LOGINPLUS_BG_COLOR" value="<?php echo getDolGlobalString('LOGINPLUS_BG_COLOR'); ?>" data-coloris>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_option_background_image').' '.img_info($langs->trans('loginplus_option_background_image_desc')); ?></td>
-                                        <td class="right">                                            
-                                            <?php if(!empty(getDolGlobalString('LOGINPLUS_BG_IMAGEKEY'))): ?>
-                                                <span class="doladmin-selectedfile paddingright" >
-                                                    <span class="sf-label paddingright"><?php echo getDolGlobalString('LOGINPLUS_BG_IMAGEKEY'); ?></span>
-                                                    <a class="sf-action" href="<?php echo $_SERVER["PHP_SELF"].'?action=removeimage&key=LOGINPLUS_BG_IMAGEKEY&optiontype='.$optiontype.'&token='.newToken(); ?>"><i class="fas fa-trash"></i></a>
-                                                </span>
-                                            <?php else: ?>
-                                                <input type="hidden" name="LOGINPLUS_BG_IMAGEOPACITY" value="<?php echo getDolGlobalInt('LOGINPLUS_BG_IMAGEOPACITY'); ?>">
-                                            <?php endif; ?>
-                                            <input type="file" name="ldo-bg-image" accept="image/*">
-                                        </td>
-                                    </tr>
-                                    <?php if(!empty(getDolGlobalString('LOGINPLUS_BG_IMAGEKEY'))): ?>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_option_background_image_opacity').' '.img_info($langs->trans('loginplus_option_background_image_opacity_desc')); ?></td>
-                                        <td class="right">
-                                            <input type="range" class="loginplus-rangeslider preview-input" name="LOGINPLUS_BG_IMAGEOPACITY" min="0" max="100" step="1" value="<?php echo getDolGlobalInt('LOGINPLUS_BG_IMAGEOPACITY'); ?>" data-slidervalue="#ldo-bg-imageopacity" data-unit="%" data-slideroption="divide|100" data-property="--loginplus-bg-imageopacity">
-                                            <span class="loginplus-rangevalue" id="ldo-bg-imageopacity"><?php echo getDolGlobalInt('LOGINPLUS_BG_IMAGEOPACITY'); ?>%</span>
-                                        </td>
-                                    </tr>
-                                    <?php endif; ?>
-                                    <tr>
-                                        <td class="doladmin-table-subtitle" colspan="2" style="padding-top: 36px;"><i class="fas fa-cog paddingright"></i> Forme d'arrière-plan</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_option_shape_path'); ?></td>
-                                        <td class="right parentonrightofpage">
-                                            <?php 
-                                            $shapelist = array();
-                                            foreach($loginplus_static->shapes as $shapekey => $shapeinfos): 
-                                                $shapelist[$shapekey] = array(
-                                                    'label' => $langs->trans('loginplus_shape_'.$shapekey),
-                                                    'data-type' => $shapeinfos['type'],
-                                                );
-                                            endforeach;
-                                            echo $form->selectarray('LOGINPLUS_SHAPE_PATH',$shapelist,getDolGlobalString('LOGINPLUS_SHAPE_PATH'),1,0,0,'',0,0,0,'','minwidth300');
-                                            ?>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_OptionModeAlt'); ?></td>
-                                        <td class="right">
-                                            <input type="checkbox" name="LOGINPLUS_SHAPE_ALT" value="on" <?php if(getDolGlobalInt('LOGINPLUS_SHAPE_ALT')): echo 'checked="checked"'; endif; ?>>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_option_shape_color'); ?></td>
-                                        <td class="right">
-                                            <input type="text" class="preview-input coloris color-alpha" data-property="--loginplus-shape-color" name="LOGINPLUS_SHAPE_COLOR" value="<?php echo getDolGlobalString('LOGINPLUS_SHAPE_COLOR'); ?>" data-coloris>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                            <div class="doladmin-form-buttons right">
-                                <input type="submit" name="">
-                            </div>
-                        </form>
-                    </div>
-                    <?php endif; ?>
-
-                    <?php // PARAMS FOR TEMPLATE ?>
-                    <?php if($optiontype == 'template'): ?>
-                    <div class="doladmin-params-title"><?php echo $langs->trans('loginplus_AdminTemplateStepTitle'); ?></div>
-                    <p class="doladmin-params-desc opacitymedium"><?php echo $langs->trans('loginplus_AdminTemplateStepLongDesc'); ?></p>
-                    <div class="doladmin-card-content paddingtop" style="margin-top: 16px;">
-
-                        <!-- PREVIEW BACKGROUND -->
-                        <?php echo $loginplus_static->preview(getDolGlobalString('LOGINPLUS_TEMPLATE'),$mysoc); ?> 
-
-                        <!-- FORM BACKGROUND -->
-                        <form enctype="multipart/form-data" action="<?php print $_SERVER["PHP_SELF"]; ?>" method="POST" class="doladmin-form">
-
-                            <input type="hidden" name="action" value="set_template">
-                            <input type="hidden" name="token" value="<?php echo newToken(); ?>">
-                            <input type="hidden" name="optiontype" value="template">
-
-                            <table class="doladmin-table-simple">                                
-                                <tbody>
-                                    <tr>
-                                        <td class="doladmin-table-subtitle" colspan="2" ><i class="fas fa-cog paddingright"></i> <?php echo $langs->trans('loginplus_AdminTemplateStepTitle'); ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminStructureStepTitle'); ?></td>
-                                        <td class="right">
-                                            <?php
-                                            $array_templates = array();
-                                            foreach($loginplus_static->templates as $tpl_key => $tpl_infos) :
-                                                $array_templates[$tpl_key] = $langs->transnoentities($tpl_infos['langkey']);
-                                            endforeach; 
-                                            echo $form->selectarray('LOGINPLUS_TEMPLATE',$array_templates,getDolGlobalString('LOGINPLUS_TEMPLATE'),0,0,0,'',0,0,0,'','minwidth200'); ?>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxTemplateThreeSide'); ?></td>
-                                        <td class="right">
-                                            <?php 
-                                            $array_align = array('left' => $langs->trans('Left'),'center' => $langs->trans('loginplus_AdminMiddle'),'right' => $langs->trans('Right'));
-                                            echo $form->selectarray('LOGINPLUS_BOX_ALIGN',$array_align,getDolGlobalString('LOGINPLUS_BOX_ALIGN'),0,0,0,'',0,0,0,'','minwidth200'); ?>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxRadius'); ?></td>
-                                        <td class="right">
-                                            <input type="range" class="loginplus-rangeslider preview-input" name="LOGINPLUS_BOX_RADIUS" min="0" max="42" step="1" value="<?php echo getDolGlobalInt('LOGINPLUS_BOX_RADIUS'); ?>" data-slidervalue="#ldo-box-radius" data-unit="px" data-suffix="px" data-slideroption="divide|2" data-property="--loginplus-box-radius">
-                                            <span class="loginplus-rangevalue" id="ldo-box-radius"><?php echo getDolGlobalInt('LOGINPLUS_BOX_RADIUS'); ?>px</span>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminShowSecondaryBox'); ?></td>
-                                        <td class="right"><input type="checkbox" name="LOGINPLUS_SHOW_SECONDARYBOX" value="on" <?php if(getDolGlobalInt('LOGINPLUS_SHOW_SECONDARYBOX')): echo 'checked="checked"'; endif; ?>></td>
-                                    </tr>
-                                </tbody>
-                                <tbody class="params-for-template params-template_two">
-                                    <tr>
-                                        <td class="doladmin-table-subtitle" colspan="2" style="padding-top:36px;"><i class="fas fa-cog paddingright"></i> <?php echo $langs->trans('loginplus_AdminLoginBoxTemplateParams'); ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxTemplateThreeWidth'); ?></td>
-                                        <td class="right">
-                                            <?php
-                                            $array_boxsize = array( 0 => $langs->trans('loginplus_AdminLoginBoxSize0'), 1 => $langs->trans('loginplus_AdminLoginBoxSize1'));
-                                            echo $form->selectarray('LOGINPLUS_BOX_WIDTH',$array_boxsize,getDolGlobalInt('LOGINPLUS_BOX_WIDTH'),0,0,0,'',0,0,0,'','minwidth200'); ?>
-                                        </td>
-                                    </tr>
-                                    
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxTemplateThreeMargin'); ?></td>
-                                        <td class="right">
-                                            <input type="range" class="loginplus-rangeslider preview-input" name="LOGINPLUS_BOX_MARGIN" min="0" max="42" step="1" value="<?php echo getDolGlobalInt('LOGINPLUS_BOX_MARGIN'); ?>" data-slidervalue="#ldo-box-margin" data-unit="px" data-suffix="px" data-property="--loginplus-box-margin">
-                                            <span class="loginplus-rangevalue" id="ldo-box-margin"><?php echo getDolGlobalInt('LOGINPLUS_BOX_MARGIN'); ?>px</span>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                            <div class="doladmin-form-buttons right">
-                                <input type="submit" name="">
-                            </div>
-                        </form>
-                    </div>
-                    <?php endif; ?>
-
-                    
-
-                    <?php // PARAMS FOR LOGIN BOX ?>
-                    <?php if($optiontype == 'box'): ?>
-                    <div class="doladmin-params-title"><?php echo $langs->trans('loginplus_AdminLoginBoxStepTitle'); ?></div>
-                    <p class="doladmin-params-desc opacitymedium"><?php echo $langs->trans('loginplus_AdminLoginBoxStepLongDesc'); ?></p>
-                    <div class="doladmin-card-content">
-
-                        <!-- PREVIEW LOGIN BOX -->
-                        <?php echo $loginplus_static->preview(getDolGlobalString('LOGINPLUS_TEMPLATE'),$mysoc,0); ?>
-                        <p class="opacitymedium"><?php echo $langs->trans('loginplus_AdminLoginBoxStepLongDesc'); ?></p>
-                        
-                        <!-- FORM LOGIN BOX -->
-                        <form enctype="multipart/form-data" action="<?php print $_SERVER["PHP_SELF"]; ?>" method="POST" class="doladmin-form">
-
-                            <input type="hidden" name="action" value="set_loginbox">
-                            <input type="hidden" name="token" value="<?php echo newToken(); ?>">
-                            <input type="hidden" name="optiontype" value="box">
-
-                            <table class="doladmin-table-simple" id="loginbox-table">
-                                
-                                <tbody>
-                                    <tr>
-                                        <td class="doladmin-table-subtitle" colspan="2"><i class="fas fa-cog paddingright"></i> <?php echo $langs->trans('loginplus_AdminLoginBoxStepTitle'); ?></td>
-                                    </tr>
-                                    
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxBackground'); ?></td>
-                                        <td class="right">
-                                            <input type="text" class="preview-input coloris color-alpha" data-property="--loginplus-box-background" name="LOGINPLUS_BOX_BACKGROUND" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_BACKGROUND'); ?>" data-coloris>
-                                        </td>
-                                    </tr>
-                                    <?php if(isset($conf->modules['twofactorauth'])): ?>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxTwoFactorTheme'); ?></td>
-                                        <td class="right">
-                                            <div class="doladmin-flex-wrapper wrap end">
-                                                <input type="radio" id="lightheme" name="LOGINPLUS_TWOFACTOR_DARKTHEME" value="0" <?php if(!getDolGlobalInt('LOGINPLUS_TWOFACTOR_DARKTHEME')): echo 'checked="checked"'; endif; ?>>
-                                                <label for="lightheme"><?php echo $langs->trans('loginplus_AdminLoginBoxTwoFactorLightTheme'); ?></label>
-                                                <span class="paddingright"></span>
-                                                <input type="radio" id="darktheme" name="LOGINPLUS_TWOFACTOR_DARKTHEME" value="1" <?php if(getDolGlobalInt('LOGINPLUS_TWOFACTOR_DARKTHEME')): echo 'checked="checked"'; endif; ?>>
-                                                <label for="darktheme"><?php echo $langs->trans('loginplus_AdminLoginBoxTwoFactorDarkTheme'); ?></label>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <?php endif; ?>
-                                    <tr>
-                                        <td class="doladmin-table-subtitle" colspan="2" style="padding-top: 36px;"><i class="fas fa-cog paddingright"></i> <?php echo $langs->trans('loginplus_AdminLoginBoxForm'); ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxLogoAlt').' '.img_info($langs->trans('loginplus_AdminLoginBoxLogoAltDesc')); ?></td>
-                                        <td class="right">
-                                            <?php if(!empty(getDolGlobalString('LOGINPLUS_LOGOALT'))): ?>
-                                                <span class="doladmin-selectedfile paddingright" >
-                                                    <span class="sf-label paddingright"><?php echo getDolGlobalString('LOGINPLUS_LOGOALT'); ?></span>
-                                                    <a class="sf-action" href="<?php echo $_SERVER["PHP_SELF"].'?action=removeimage&key=LOGINPLUS_LOGOALT&optiontype='.$optiontype.'&token='.newToken(); ?>"><i class="fas fa-trash"></i></a>
-                                                </span>
-                                            <?php endif; ?>
-                                            <input type="file" name="ldo-logo-alt" accept="image/*">
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxFormShowLabel'); ?></td>
-                                        <td class="right">
-                                            <div class="doladmin-flex-wrapper wrap end">
-                                                <?php 
-                                                $array_showlabel = array(0 => $langs->trans('loginplus_AdminLoginBoxFormShowLabelIcon'),1 => $langs->trans('loginplus_AdminLoginBoxFormShowLabelFull'));
-                                                echo $form->selectarray('LOGINPLUS_SHOW_FORMLABELS',$array_showlabel,getDolGlobalString('LOGINPLUS_SHOW_FORMLABELS'),0,0,0,'',0,0,0,'','minwidth200'); ?>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxFormLabelColor'); ?></td>
-                                        <td class="right">
-                                            <div class="doladmin-flex-wrapper wrap end">
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormLabelColorIcon')); ?></span><input type="text" class="preview-input coloris" data-property="--loginplus-box-iconcolor" name="LOGINPLUS_BOX_ICONCOLOR" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_ICONCOLOR'); ?>" data-coloris></div>
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormLabelColorText')); ?></span><input type="text" class="preview-input coloris" data-property="--loginplus-box-labelcolor" name="LOGINPLUS_BOX_LABELCOLOR" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_LABELCOLOR'); ?>" data-coloris></div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxFormInputColor'); ?></td>
-                                        <td class="right">
-                                            <div class="doladmin-flex-wrapper wrap end">
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormInputColorOut')); ?></span><input type="text" class="preview-input coloris" data-property="--loginplus-box-inputcolor" name="LOGINPLUS_BOX_INPUTCOLOR" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_INPUTCOLOR'); ?>" data-coloris></div>
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormInputColorFocus')); ?></span><input type="text" class="preview-input coloris" data-property="--loginplus-box-inputcolorfocus" name="LOGINPLUS_BOX_INPUTCOLORFOCUS" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_INPUTCOLORFOCUS'); ?>" data-coloris></div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxFormInputBorderColor'); ?></td>
-                                        <td class="right">
-                                            <div class="doladmin-flex-wrapper wrap end">
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormInputBorderColorOut')); ?></span><input type="text" class="preview-input coloris color-alpha" data-property="--loginplus-box-inputbordercolor" name="LOGINPLUS_BOX_INPUTBORDERCOLOR" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_INPUTBORDERCOLOR'); ?>" data-coloris></div>
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormInputBorderColorFocus')); ?></span><input type="text" class="preview-input coloris color-alpha" data-property="--loginplus-box-inputbordercolorfocus" name="LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_INPUTBORDERCOLORFOCUS'); ?>" data-coloris></div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <!-- <tr>
-                                        <td class="bold">Taille border</td>
-                                        <td class="right">
-                                            <input type="range" class="loginplus-rangeslider preview-input" name="LOGINPLUS_BOX_INPUTBORDER" min="0" max="2" step="1" value="<?php //echo getDolGlobalInt('LOGINPLUS_BOX_INPUTBORDER'); ?>" data-slidervalue="#ldo-box-inputborder" data-unit="px" data-suffix="px" data-property="--loginplus-box-inputborder">
-                                            <span class="loginplus-rangevalue" id="ldo-box-inputborder"><?php // echo getDolGlobalInt('LOGINPLUS_BOX_INPUTBORDER'); ?>px</span>
-                                        </td>
-                                    </tr> -->                                    
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxFormSubmitColor'); ?></td>
-                                        <td class="right">
-                                            <div class="doladmin-flex-wrapper wrap end">
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormSubmitColorBackground')); ?></span><input type="text" class="preview-input coloris color-alpha" data-property="--loginplus-box-submitbackground" name="LOGINPLUS_BOX_SUBMITBACKGROUND" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_SUBMITBACKGROUND'); ?>" data-coloris></div>
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormSubmitColorText')); ?></span><input type="text" class="preview-input coloris" data-property="--loginplus-box-submitcolor" name="LOGINPLUS_BOX_SUBMITCOLOR" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_SUBMITCOLOR'); ?>" data-coloris></div>
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormSubmitColorHover')); ?></span><input type="text" class="preview-input coloris" data-property="--loginplus-box-submitbackgroundhover" name="LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_SUBMITBACKGROUNDHOVER'); ?>" data-coloris></div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxFormExternalColor'); ?></td>
-                                        <td class="right">
-                                            <div class="doladmin-flex-wrapper wrap end">
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormSubmitColorBackground')); ?></span><input type="text" class="preview-input coloris color-alpha" data-property="--loginplus-box-externalbackground" name="LOGINPLUS_BOX_EXTERNALBACKGROUND" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_EXTERNALBACKGROUND'); ?>" data-coloris></div>
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormSubmitColorText')); ?></span><input type="text" class="preview-input coloris" data-property="--loginplus-box-externalcolor" name="LOGINPLUS_BOX_EXTERNALCOLOR" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_EXTERNALCOLOR'); ?>" data-coloris></div>
-                                                <div><span class="color-label"><?php echo img_info($langs->trans('loginplus_AdminLoginBoxFormSubmitColorHover')); ?></span><input type="text" class="preview-input coloris" data-property="--loginplus-box-externalbackgroundhover" name="LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_EXTERNALBACKGROUNDHOVER'); ?>" data-coloris></div>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxLinksColor'); ?></td>
-                                        <td class="right">
-                                            <input type="text" class="preview-input coloris" data-property="--loginplus-box-linkscolor" name="LOGINPLUS_BOX_LINKSCOLOR" value="<?php echo getDolGlobalString('LOGINPLUS_BOX_LINKSCOLOR'); ?>" data-coloris>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                                
-                            </table>
-
-                            <div class="doladmin-form-buttons right">
-                                <input type="submit" name="" >
-                            </div>
-                        </form>
-                    </div>
-                    <?php endif; ?>
-
-                    <?php // PARAMS FOR BOXINFO ?>
-                    <?php if($optiontype == 'boxinfo'): ?>
-                    <div class="doladmin-params-title"><?php echo $langs->trans('loginplus_AdminBoxInfoStepTitle'); ?></div>
-                    <p class="doladmin-params-desc opacitymedium"><?php echo $langs->trans('loginplus_AdminBoxInfoStepLongDesc'); ?></p>
-                    <div class="doladmin-card-content paddingtop" style="margin-top: 16px;">
-
-                        <!-- PREVIEW BOXINFO -->
-                        <?php echo $loginplus_static->preview(getDolGlobalString('LOGINPLUS_TEMPLATE'),$mysoc); ?> 
-
-                        <!-- FORM BOXINFO -->
-                        <form enctype="multipart/form-data" action="<?php print $_SERVER["PHP_SELF"]; ?>" method="POST" class="doladmin-form">
-
-                            <input type="hidden" name="action" value="set_boxinfo">
-                            <input type="hidden" name="token" value="<?php echo newToken(); ?>">
-                            <input type="hidden" name="optiontype" value="boxinfo">
-
-                            <table class="doladmin-table-simple">                               
-                                
-                                <tbody>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminShowSecondaryBox'); ?></td>
-                                        <td class="right"><input type="checkbox" name="LOGINPLUS_SHOW_SECONDARYBOX" value="on" <?php if(getDolGlobalInt('LOGINPLUS_SHOW_SECONDARYBOX')): echo 'checked="checked"'; endif; ?>></td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxTemplateTwoBackgroundSide'); ?></td>
-                                        <td class="right">
-                                            <input type="text" class="preview-input coloris color-alpha" data-property="--loginplus-image-color" name="LOGINPLUS_IMAGE_COLOR" value="<?php echo getDolGlobalString('LOGINPLUS_IMAGE_COLOR'); ?>" data-coloris>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxTemplateTwoImageSide'); ?></td>
-                                        <td class="right">
-                                            <?php if(!empty(getDolGlobalString('LOGINPLUS_SIDEBG_IMAGEKEY'))): ?>
-                                                <span class="doladmin-selectedfile paddingright" >
-                                                    <span class="sf-label paddingright"><?php echo getDolGlobalString('LOGINPLUS_SIDEBG_IMAGEKEY'); ?></span>
-                                                    <a class="sf-action" href="<?php echo $_SERVER["PHP_SELF"].'?action=removeimage&key=LOGINPLUS_SIDEBG_IMAGEKEY&optiontype='.$optiontype.'&token='.newToken(); ?>"><i class="fas fa-trash"></i></a>
-                                                </span>
-                                            <?php else: ?>
-                                                <input type="hidden" name="LOGINPLUS_IMAGE_OPACITY" value="<?php echo getDolGlobalInt('LOGINPLUS_IMAGE_OPACITY'); ?>" >
-                                            <?php endif; ?>
-                                            <input type="file" name="ldo-imageside" accept="image/*">
-                                        </td>
-                                    </tr>
-                                    <?php if(!empty(getDolGlobalString('LOGINPLUS_SIDEBG_IMAGEKEY'))): ?>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxTemplateTwoImageSideOpacity'); ?></td>
-                                        <td class="right">
-                                            <input type="range" class="loginplus-rangeslider preview-input" name="LOGINPLUS_IMAGE_OPACITY" min="0" max="100" step="1" value="<?php echo getDolGlobalInt('LOGINPLUS_IMAGE_OPACITY'); ?>" data-slidervalue="#ldo-bg-sideimageopacity" data-unit="%" data-slideroption="divide|100" data-property="--loginplus-image-opacity">
-                                            <span class="loginplus-rangevalue" id="ldo-bg-sideimageopacity"><?php echo getDolGlobalInt('LOGINPLUS_IMAGE_OPACITY'); ?>%</span>
-                                        </td>
-                                    </tr>
-                                    <?php endif; ?>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminSecondaryBoxShadow'); ?></td>
-                                        <td class="right"><input type="checkbox" name="LOGINPLUS_SECONDARYBOX_SHADOW" value="on" <?php if(getDolGlobalInt('LOGINPLUS_SECONDARYBOX_SHADOW')): echo 'checked="checked"'; endif; ?>></td>
-                                    </tr>
-
-                                    <tr>
-                                        <td class="doladmin-table-subtitle" colspan="2" style="padding-top: 36px;"><i class="fas fa-cog paddingright"></i> <?php echo $langs->trans('loginplus_AdminSecondaryTextParams'); ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxTemplateTwoTitle'); ?></td>
-                                        <td class="right">
-                                            <input type="text" name="LOGINPLUS_TXT_TITLE" value="<?php echo dol_escape_htmltag(getDolGlobalString('LOGINPLUS_TXT_TITLE')); ?>" class="minwidth300 textpreview" data-texttarget=".preview-title">
-                                            <input type="text" class="preview-input color-alpha coloris" data-property="--loginplus-txt-titlecolor" name="LOGINPLUS_TXT_TITLECOLOR" value="<?php echo getDolGlobalString('LOGINPLUS_TXT_TITLECOLOR'); ?>" data-coloris>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td class="bold"><?php echo $langs->trans('loginplus_AdminLoginBoxTemplateTwoContent'); ?></td>
-                                        <td class="right">
-                                            <input type="text" name="LOGINPLUS_TXT_CONTENT" value="<?php echo dol_escape_htmltag(getDolGlobalString('LOGINPLUS_TXT_CONTENT')); ?>" class="minwidth300 textpreview" data-texttarget=".preview-content">
-                                            <input type="text" class="preview-input color-alpha coloris" data-property="--loginplus-txt-contentcolor" name="LOGINPLUS_TXT_CONTENTCOLOR" value="<?php echo getDolGlobalString('LOGINPLUS_TXT_CONTENTCOLOR'); ?>" data-coloris>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                                
-                            </table>
-                            <div class="doladmin-form-buttons right">
-                                <input type="submit" name="">
-                            </div>
-                        </form>
-                    </div>
-                    <?php endif; ?>
-
-                    <?php // PARAMS FOR OTHERS ?>
-                    <?php if($optiontype == 'other'): ?>
-                    <div class="doladmin-params-title"><?php echo $langs->trans('loginplus_AdminOtherStepTitle'); ?></div>
-                    <p class="doladmin-params-desc opacitymedium"><?php echo $langs->trans('loginplus_AdminOtherStepLongDesc'); ?></p>
-                    <div class="doladmin-card-content paddingtop" style="margin-top: 16px;">
-
-                        <!-- FORM OTHERS -->
-                        <table class="doladmin-table-simple doladmin-form">                                
-                            <tbody>
-                                <tr>
-                                    <td class="doladmin-table-subtitle" colspan="2"><i class="fas fa-cog paddingright"></i> <?php echo $langs->trans('loginplus_AdminOtherForcePasswordForgottenTplTitle'); ?></td>
-                                </tr>
-                                <tr>
-                                    <td colspan="2" class="opacitymedium"><?php echo $langs->trans('loginplus_AdminOtherPasswordForgottenTplAuto'); ?></td>
-                                </tr>
-                                <?php if(file_exists($template_forgetpwd_theme)): ?>
-                                <tr>
-                                    <td class="bold"><?php echo $langs->trans('loginplus_AdminOtherUnlinkPasswordForgottenTpl',$conf->theme); ?></td>
-                                    <td class="right doladmin-form-buttons">
-                                        <?php if($user->admin): ?>
-                                        <a class="" href="<?php echo $_SERVER['PHP_SELF'].'?optiontype=other&action=removeforgetpwdtpl&token='.newToken(); ?>"><?php echo $langs->trans('loginplus_AdminOtherUnlinkPasswordForgottenTplLink'); ?></a>
-                                        <?php else: echo $langs->trans('loginplus_AdminOnlyAdmin'); endif; ?>
-                                    </td>
-                                </tr>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                    <?php endif; ?>
-
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!--  -->
-    <!-- <div id="doladmin-sidebar" class="side-hidden">
-        <div class="sidebar-header">        
-            <div class="sidebar-title"><i class="fas fa-home paddingright"></i> Title</div>
-            <div class="sidebar-close"><i class="fas fa-times"></i></div>
-        </div>
-        <div class="opacitymedium" style="">Pellentesque habitant morbi tristique senectus et netus. Vestibulum tortor quam, feugiat vitae, ultricies eget, tempor sit amet, ante. Donec eu libero sit amet quam egestas semper.</div>
-    </div> -->
-
+				</div>
+				<div class="lpa-save-bar">
+					<span class="state" id="lpa-state" aria-live="polite"><?php echo $langs->trans('lpaAllSaved'); ?></span>
+					<button type="button" class="lpa-btn ghost" id="lpa-undo" disabled title="<?php echo dol_escape_htmltag($langs->trans('lpaUndoDesc')); ?>"><?php echo $langs->trans('Cancel'); ?></button>
+					<button type="submit" class="lpa-btn primary" id="lpa-save" disabled><?php echo $langs->trans('Save'); ?></button>
+				</div>
+			</aside>
+		</div>
+	</form>
+	</div>
 </div>
-<script>
-    
-    /* SLIDERS*/
-    class doladminSlider {
-        constructor(slider){
-
-            // VARS
-            this.slider = slider; 
-            this.carousel = this.slider.querySelector('.doladmin-slides');
-            this.step = parseInt(this.carousel.dataset.step);
-            this.item = this.slider.querySelector('.doladmin-slide');
-            this.nb_items = this.carousel.getElementsByClassName('doladmin-slide').length;
-            this.control_prev = this.slider.querySelector('.control-prev');
-            this.control_next = this.slider.querySelector('.control-next');
-            this.bullets = this.slider.querySelector('.control-bullets');
-            this.bullets_list = this.bullets.querySelectorAll('li');
-            this.inputfield = ('inputfield' in this.slider.dataset)?document.querySelector('input[name="' + this.slider.dataset.inputfield + '"]'):'';
-            this.calcwidth = this.item.clientWidth;
-            if(slider.classList.contains('with-gap')){
-                this.calcwidth += parseFloat(getComputedStyle(this.carousel).gap.replace(/\D/g, ""));
-            }
-
-            // On place correctement le slider
-            this.carousel.scrollLeft = (this.step - 1) * this.calcwidth;
-
-            // Bullets Listener
-            this.bullets.addEventListener('click', function (event) {
-                if(this.step != parseInt(event.target.dataset.slide) && event.target.nodeName == 'LI'){
-                    var x = parseInt(event.target.dataset.slide) - 1;
-                    this.bullets_list.forEach(function (li){
-                       li.classList.remove('active');
-                    });
-                    this.bullets_list[x].classList.add('active');
-                    this.carousel.scrollLeft = x * this.calcwidth;
-                    this.step = parseInt(event.target.dataset.slide);
-                    this.carousel.dataset.step = this.step;
-
-                    //
-                    var oldslide = this.carousel.querySelector('.doladmin-slide.active');
-                    if(oldslide !== null){oldslide.classList.remove('active');}
-                    var activeslide = this.carousel.querySelector('.doladmin-slide[data-step="'+this.step+'"]');
-                    activeslide.classList.add('active');
-
-                    if(this.inputfield.length !== 0){
-                        this.inputfield.value = activeslide.dataset.inputvalue;
-                    }
-                }       
-            }.bind(this));
-            // PREV Control listener
-            this.control_prev.addEventListener('click', function (e) {        
-                if(this.step > 1){
-
-                    var currbullet = parseInt(this.step) - 1;
-                    var nextbullet = currbullet - 1;
-                    this.bullets_list[currbullet].classList.remove('active');
-                    this.bullets_list[nextbullet].classList.add('active');
-                    this.carousel.scrollLeft -= this.calcwidth;
-                    this.step -= 1;
-                    this.carousel.dataset.step = this.step;
-
-                    var oldslide = this.carousel.querySelector('.doladmin-slide.active');
-                    if(oldslide !== null){oldslide.classList.remove('active');}
-                    var activeslide = this.carousel.querySelector('.doladmin-slide[data-step="'+this.step+'"]');
-                    activeslide.classList.add('active');
-                    if(this.inputfield.length !== 0){
-                        this.inputfield.value = activeslide.dataset.inputvalue;
-                    }
-
-                }
-            }.bind(this));
-            // NEXT Control listener
-            this.control_next.addEventListener('click', function (e) {        
-                if(this.step < this.nb_items){
-                    var currbullet = parseInt(this.step) - 1;
-                    var nextbullet = parseInt(this.step);
-                    this.bullets_list[currbullet].classList.remove('active');
-                    this.bullets_list[nextbullet].classList.add('active');
-                    this.carousel.scrollLeft += this.calcwidth;
-                    this.step += 1;
-                    this.carousel.dataset.step = this.step;
-                    var oldslide = this.carousel.querySelector('.doladmin-slide.active');
-                    if(oldslide !== null){oldslide.classList.remove('active');}
-                    var activeslide = this.carousel.querySelector('.doladmin-slide[data-step="'+this.step+'"]');
-                    activeslide.classList.add('active');
-                    if(this.inputfield.length !== 0){
-                        this.inputfield.value = activeslide.dataset.inputvalue;
-                    }
-                }
-            }.bind(this));
-        }
-    }
-
-    let doladminSliders = document.querySelectorAll('.doladmin-slider');
-    if(doladminSliders.length > 0){
-        doladminSliders.forEach(function (slider){
-            new doladminSlider(slider);
-        });
-    }
-    
-    /* PREVIEW */
-    let preview_inputs = document.querySelectorAll('.preview-input');
-    if(preview_inputs.length > 0){
-        preview_inputs.forEach(function (previewInput){
-            previewInput.addEventListener('input', function (a) {
-            
-                // value                
-                var v = previewInput.value;
-                /*
-                var source = previewInput.dataset.source;
-                if(source !== undefined){
-                    var sourceinput = document.querySelector('input[name="'+ source +'"]');
-                    var v = sourceinput.value;
-                }
-                */
-
-                var t = previewInput.dataset.target;
-                var p = previewInput.dataset.property;
-
-                if(p !== undefined){
-                    if(t !== undefined){
-                        var zz = document.querySelector(t);
-                        zz.style.setProperty(p,v);
-                    } else {
-
-                        var lpstyle = document.getElementById('loginplus-styles');
-                        var newstyle = '\n';
-
-                        var lpdata = lpstyle.childNodes[0].data;
-                        var lpdata_list = lpdata.split('\n');
-
-                        lpdata_list.forEach(function (data_element){
-
-                            data_element =  data_element.replace(/\s/g, '');
-                            var elem = data_element.split(':');
-
-                            if(elem[0] == p){
-
-                                var slideroption = previewInput.dataset.slideroption;
-                                if(slideroption !== undefined && slideroption !== ''){
-
-                                    var splitoption = slideroption.split('|');
-                                    if(splitoption[0] == 'divide'){
-                                        v = parseInt(v) / parseInt(splitoption[1]);
-                                    } else if (splitoption[0] == 'multiply'){
-                                        v = parseInt(v) * parseInt(splitoption[1]);
-                                    }                                    
-                                }
-                                newstyle += elem[0]+':'+v;
-
-                                var suffix = previewInput.dataset.suffix;
-                                if(suffix !== undefined){
-                                    newstyle += suffix;
-                                }
-
-                                newstyle += ';\n';
-
-
-                            } else {
-                                if(elem[0] !== '' && elem[0] !== '}'){
-                                    newstyle += elem[0]+':'+elem[1]+'\n';
-                                }
-                            }
-
-                        });
-
-                        lpstyle.innerHTML = ':root{'+newstyle+'}';
-
-                        // fallbackid - MUST BE AN ID
-                        var fallbackid = previewInput.dataset.fallbackid;
-                        if(fallbackid !== undefined){
-                            var setvalueradio = document.querySelector('#'+fallbackid);
-                            setvalueradio.value = v;
-                        }
-                    }
-                }
-            });            
-        });
-    }
-
-    /**/
-    let inputrangelist = document.querySelectorAll('input[type="range"]');
-    if(inputrangelist.length > 0){
-        inputrangelist.forEach(function (inputrange){
-            inputrange.addEventListener('input', function (a){
-                var xx = document.querySelector(inputrange.dataset.slidervalue);
-                var ea = inputrange.value;
-                xx.innerHTML = ea+inputrange.dataset.unit;
-            });
-        });
-    }
-    
-
-    /***************/    
-    let previewglobalwrapper = document.querySelector('.preview-global-wrapper');
-    let previewwrapper = document.querySelector('.preview-wrapper');
-    let shapewrapper = document.querySelector('.preview-shape');
-    let previewlogin = document.querySelector('.preview-boxlogin');
-
-    // Mode alternatif
-    let shapealt_checkbox = document.querySelector('input[name="LOGINPLUS_SHAPE_ALT"]');
-    if(shapealt_checkbox !== null && shapealt_checkbox !== undefined){
-        shapealt_checkbox.addEventListener('change', function (a){
-            if(shapealt_checkbox.checked){
-                shapewrapper.classList.add('alternate');
-            } else {
-                shapewrapper.classList.remove('alternate');
-            }
-        });
-    }
-
-    // BOITE SECONDAIRE
-    let secondbox_checkbox = document.querySelector('input[name="LOGINPLUS_SHOW_SECONDARYBOX"]');
-    if(secondbox_checkbox !== null && secondbox_checkbox !== undefined){
-        secondbox_checkbox.addEventListener('change', function (a){
-            if(secondbox_checkbox.checked){
-                previewglobalwrapper.classList.add('show-secondary');
-            } else {
-                previewglobalwrapper.classList.remove('show-secondary');
-            }
-        });
-    }
-
-    // SHADOW
-    let loginshadow = document.querySelector('input[name="LOGINPLUS_SECONDARYBOX_SHADOW"]');
-    if(loginshadow !== null && loginshadow !== undefined){
-        loginshadow.addEventListener('change', function (a){
-            if(loginshadow.checked){
-                previewlogin.classList.add('with-shadow');
-            } else {
-                previewlogin.classList.remove('with-shadow');
-            }
-        });
-    }
-
-
-    // TEXT PREVIEW
-    let inputtextlist = document.querySelectorAll('.textpreview');
-    if(inputtextlist.length > 0){
-        inputtextlist.forEach(function (inputtext){
-            inputtext.addEventListener('input', function (a){
-                var itarget = document.querySelector(inputtext.dataset.texttarget);
-                itarget.innerHTML = inputtext.value;
-            });
-        });
-    }
-
-    // SELECT2 NEEDS JQUERY
-    $(function() {
-
-        var jpreviewglobalwrapper = $('.preview-global-wrapper');
-        var jpreviewwrapper = $('.preview-wrapper');
-
-        // Modification preview SELECT2 - SHAPE
-        var is_shapeselect = $('select[name="LOGINPLUS_SHAPE_PATH"]');
-        if(is_shapeselect.length > 0){
-            let currentshapeinfo = $('select[name="LOGINPLUS_SHAPE_PATH"]').select2('data');
-            let currentshapetype = currentshapeinfo[0].element.dataset.type;
-            $('select[name="LOGINPLUS_SHAPE_PATH"]').on('change', function (e) {
-
-                var newshapeclass = $(this).val();
-                var newshapeinfo = $(this).select2('data');
-                var newshapetype = newshapeinfo[0].element.dataset.type;
-                
-
-                //
-                shapewrapper.innerHTML = '';
-                shapewrapper.classList.remove(currentshapeinfo[0].id);
-                if(currentshapetype === 'clip'){shapewrapper.classList.remove('shape-clip');} 
-                else if(currentshapetype === 'svg'){shapewrapper.classList.remove('shape-svg');}
-
-                if (newshapetype !== undefined && newshapetype === 'clip'){
-
-                    shapewrapper.classList.add('shape-clip');
-                    shapewrapper.classList.add(newshapeclass);
-                    currentshapeinfo = newshapeinfo;
-                    currentshapetype = newshapetype;
-
-                } else if (newshapetype !== undefined && newshapetype === 'svg'){                
-                    shapewrapper.classList.add('shape-svg');
-                    shapewrapper.classList.add(newshapeclass);
-                    currentshapeinfo = newshapeinfo;
-                    currentshapetype = newshapetype;
-
-                    fetch('../svg/'+newshapeclass+'.svg')
-                    .then(response => response.text())
-                    .then(data => {shapewrapper.innerHTML = data;})
-                    .catch(error => {console.error('Error : ', error);});
-                } else {}
-            });
-        }
-
-        // Modification preview SELECT2 - BOX ALIGN
-        var loginboxAlign = $('select[name="LOGINPLUS_BOX_ALIGN"]');
-        if(loginboxAlign.length > 0){
-            loginboxAlign.on('change', function (e) {
-
-                if(jpreviewglobalwrapper.hasClass('box-left')){jpreviewglobalwrapper.removeClass('box-left');}
-                if(jpreviewglobalwrapper.hasClass('box-center')){jpreviewglobalwrapper.removeClass('box-center');}
-                if(jpreviewglobalwrapper.hasClass('box-right')){jpreviewglobalwrapper.removeClass('box-right');}
-                jpreviewglobalwrapper.addClass('box-'+loginboxAlign.val());
-            });
-        }
-
-        // Modification preview SELECT2 - BOX ALIGN
-        var loginboxWidth = $('select[name="LOGINPLUS_BOX_WIDTH"]');
-        if(loginboxWidth.length > 0){
-            loginboxWidth.on('change', function (e) {
-
-                if(parseInt(loginboxWidth.val()) == 0){
-                    jpreviewwrapper.removeClass('w2');
-                } else {
-                    jpreviewwrapper.addClass('w2');
-                }
-
-            });
-        }
-
-        // Modification preview SELECT2 - LABELS
-        var is_labels = $('select[name="LOGINPLUS_SHOW_FORMLABELS"]');
-        if(is_labels.length > 0){
-            is_labels.on('change', function (e) {
-
-                if(parseInt(is_labels.val()) == 0){
-                    $('.preview-fields').removeClass('loginplus-viewlabel');
-                } else if (parseInt(is_labels.val()) == 1){
-                    $('.preview-fields').addClass('loginplus-viewlabel');
-                }
-            });
-        }
-
-        // Modification preview SELECT2 - TEMPLATE
-        var loginTpl = $('select[name="LOGINPLUS_TEMPLATE"]');
-        if(loginTpl.length > 0){
-
-            $('.params-'+loginTpl.val()).css('display','table-row-group');
-            loginTpl.on('change', function (e) {
-                if(jpreviewglobalwrapper.hasClass('template_one')){ jpreviewglobalwrapper.removeClass('template_one');}
-                if(jpreviewglobalwrapper.hasClass('template_two')){ jpreviewglobalwrapper.removeClass('template_two');}
-                $('.params-for-template').css('display','none');
-                jpreviewglobalwrapper.addClass(loginTpl.val());                
-                $('.params-'+loginTpl.val()).css('display','table-row-group');
-            });
-        }
-    });
-
-    // COLORIS
-    Coloris({
-        format: 'hex',
-        alpha: false,
-        theme: 'polaroid',
-    });
-    Coloris.setInstance('.color-alpha', { alpha: true });
-</script>
-
-<?php llxFooter(); $db->close(); ?>
+<?php
+llxFooter();
+$db->close();

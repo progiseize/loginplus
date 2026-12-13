@@ -274,6 +274,65 @@ class LoginMsg {
 	}
 
 	/*****************************************************************/
+	// UTILISATEURS ACTIFS DESTINATAIRES D'UN MESSAGE (JSON DE LA COLONNE destinataire)
+	/*****************************************************************/
+	public function getRecipientIds($destinataire){
+
+		$dest = json_decode((string) $destinataire, true);
+		if(!is_array($dest) || empty($dest['mode'])): return array(); endif;
+
+		$params = (!empty($dest['params']) && is_array($dest['params'])) ? array_filter(array_map('intval', $dest['params'])) : array();
+
+		$sql = '';
+		switch($dest['mode']):
+			case 'all':
+				$sql = "SELECT u.rowid as id FROM ".MAIN_DB_PREFIX."user as u WHERE u.statut = 1 AND u.entity IN (".getEntity('user').")";
+			break;
+			case 'users':
+				if(empty($params)): return array(); endif;
+				$sql = "SELECT u.rowid as id FROM ".MAIN_DB_PREFIX."user as u WHERE u.statut = 1 AND u.rowid IN (".implode(',', $params).")";
+			break;
+			case 'groups':
+				if(empty($params)): return array(); endif;
+				$sql = "SELECT DISTINCT u.rowid as id FROM ".MAIN_DB_PREFIX."usergroup_user as ugu";
+				$sql .= " INNER JOIN ".MAIN_DB_PREFIX."user as u ON u.rowid = ugu.fk_user";
+				$sql .= " WHERE u.statut = 1 AND ugu.fk_usergroup IN (".implode(',', $params).")";
+			break;
+			case 'tags':
+				if(empty($params)): return array(); endif;
+				$sql = "SELECT DISTINCT u.rowid as id FROM ".MAIN_DB_PREFIX."categorie_user as cu";
+				$sql .= " INNER JOIN ".MAIN_DB_PREFIX."user as u ON u.rowid = cu.fk_user";
+				$sql .= " WHERE u.statut = 1 AND cu.fk_categorie IN (".implode(',', $params).")";
+			break;
+			default: return array();
+		endswitch;
+
+		$ids = array();
+		$result = $this->db->query($sql);
+		if($result):
+			while($obj = $this->db->fetch_object($result)): $ids[] = (int) $obj->id; endwhile;
+		endif;
+
+		return $ids;
+	}
+
+	/*****************************************************************/
+	// LECTURES D'UN MESSAGE : userid => date de lecture (JSON DE LA COLONNE is_read)
+	/*****************************************************************/
+	public static function getReads($is_read){
+
+		$reads = array();
+		$isread_tab = json_decode((string) $is_read, true);
+		if(!is_array($isread_tab)): return $reads; endif;
+
+		foreach($isread_tab as $isread):
+			if(!empty($isread['userid'])): $reads[(int) $isread['userid']] = isset($isread['read_date']) ? (string) $isread['read_date'] : ''; endif;
+		endforeach;
+
+		return $reads;
+	}
+
+	/*****************************************************************/
 	// UN UTILISATEUR A-T-IL LU LE MESSAGE (JSON DE LA COLONNE is_read) ?
 	/*****************************************************************/
 	public static function hasBeenReadBy($is_read, $userid){

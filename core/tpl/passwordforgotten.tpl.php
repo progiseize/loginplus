@@ -63,7 +63,7 @@ if (!preg_match('/'.constant('DOL_APPLICATION_TITLE').'/', $title)): $disablenof
 if (getDolGlobalString('MAIN_OPTIMIZEFORTEXTBROWSER')): $disablenofollow = 0; endif;
 
 $arrayofjs = array();
-$arrayofcss = array('/loginplus/css/newloginplus.css');
+$arrayofcss = array('/loginplus/css/newloginplus.css?v='.((int) @filemtime(dol_buildpath('/loginplus/css/newloginplus.css', 0))));
 
 top_htmlhead('', $titleofpage, 0, 0, $arrayofjs, $arrayofcss, 1, $disablenofollow);
 

@@ -54,135 +54,154 @@ function loginplusGetPostInt($paramname, $default, $min = 0, $max = 1000)
 }
 
 /**
- * SETUP ADMIN MENU
+ * Icons of the setup pages (SVG sprite, printed once by loginplusAdminHeader())
+ *
+ * @return	string	HTML
  */
+function loginplusAdminIcons()
+{
+	$icons = array(
+		'userlock' => '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M15 21a7 7 0 0 0-13 0M8.5 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM15 15h7v6h-7zM16.5 15v-1.5a2 2 0 0 1 4 0V15"/>',
+		'desktop' => '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M3 4h18v12H3zM8 20h8M12 16v4"/>',
+		'tablet' => '<rect x="5" y="2.5" width="14" height="19" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 18h2"/>',
+		'mobile' => '<rect x="7" y="2.5" width="10" height="19" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M11 18h2"/>',
+		'chev' => '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m9 6 6 6-6 6"/>',
+		'layout' => '<path fill="none" stroke="currentColor" stroke-width="2" d="M3 4h18v16H3zM14 4v16"/>',
+		'fill' => '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 17c3-1 5 1 9 0s6-3 9-2v5H3z"/><path fill="none" stroke="currentColor" stroke-width="2" d="M3 4h18v16H3z"/>',
+		'form' => '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3"/>',
+		'text' => '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+		'image' => '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.5" fill="currentColor"/>',
+		'cog' => '<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+		'check' => '<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m5 12 5 5 9-10"/>',
+		'tool' => '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+		'shield' => '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m9 12 2 2 4-4"/>',
+		'plus' => '<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 5v14M5 12h14"/>',
+	);
 
-function lp_showAdminMenu($adminmenukey, $user){
+	$out = '<svg width="0" height="0" style="position:absolute" aria-hidden="true">';
+	foreach ($icons as $key => $paths) {
+		$out .= '<symbol id="lpa-i-'.$key.'" viewBox="0 0 24 24">'.$paths.'</symbol>';
+	}
+	$out .= '</svg>';
 
-    global $db, $langs;
-    dol_include_once('/loginplus/class/loginmsg.class.php');
-
-    $adminmenu = array();
-    $loginmsgstatic = new loginMsg($db);
-
-    // SETUP
-    $adminmenu['setup'] = array(
-        'icon' => 'fas fa-palette',
-        'title' => $langs->trans('loginplus_CustomLoginPage'),
-        'description' => $langs->trans('loginplus_CustomLoginPageDesc'),
-        'toggleconst' => 'LOGINPLUS_ACTIVELOGINTPL',
-        'link' => dol_buildpath('loginplus/admin/setup.php',1),
-        'more_content' => false,
-        'user_right' => $user->hasRight('loginplus','configurer'),
-    );
-
-    // MAINTENANCE
-    $adminmenu['maintenance'] = array(
-        'icon' => 'fas fa-exclamation-triangle',
-        'title' => $langs->trans('loginplus_option_maintenance'),
-        'description' => $langs->trans('loginplus_option_maintenance_desc'),
-        'toggleconst' => 'LOGINPLUS_ISMAINTENANCE',
-        'link' => dol_buildpath('loginplus/admin/maintenance.php',1),
-        'more_content' => false,
-        'user_right' => $user->hasRight('loginplus','maintenancemode'),
-    );
-
-    // MESSAGES
-    $adminmenu['messages'] = array(
-        'icon' => 'fas fa-comment-alt',
-        'title' => $langs->trans('loginplus_head_loginmsg'),
-        'description' => $langs->trans('loginplus_AdminMsgAddDesc'),
-        'toggleconst' => '',
-        'link' => dol_buildpath('loginplus/admin/msgs.php',1),
-        'more_content' => $loginmsgstatic->count_all(),
-        'user_right' => $user->hasRight('loginplus','gerer_messages'),
-    );
-
-    $html = '';
-    foreach ($adminmenu as $menukey => $menudet):
-        if($menudet['user_right']):
-            $html .= '<div class="doladmin-card '.(($adminmenukey == $menukey)?'card-active':'').'">';
-                $html .= '<div class="card-flex">';
-                    $html .= '<div class="doladmin-card-icon '.(($menukey == 'maintenance' && getDolGlobalInt('LOGINPLUS_ISMAINTENANCE'))?'icolor-danger':'').'"><i class="'.$menudet['icon'].'"></i></div>';
-                    $html .= '<div class="doladmin-card-content">';
-                        $html .= '<div class="doladmin-card-title">';
-                        if($menudet['user_right']):
-                            $html .= '<a href="'.$menudet['link'].'">'.$menudet['title'].'</a>';
-                        else:
-                            $html .= $menudet['title'];
-                        endif;
-                        $html .= '</div>';
-                        $html .= '<div class="doladmin-card-desc">'.$menudet['description'].'</div>';
-                    $html .= '</div>';
-                    if(!empty($menudet['toggleconst']) && $menudet['user_right']):
-                        $html .= '<div class="doladmin-card-right">'.ajax_constantonoff($menudet['toggleconst'],array(),null,0,0,1).'</div>';
-                    elseif(!empty($menudet['more_content']) && $menudet['user_right']):
-                        $html .= '<div class="doladmin-card-right"><span style="font-size: 1.15em;font-weight: 700;min-width:34px;letter-spacing: -1px;color: #ccc;text-align: center;display: inline-block;">'.$menudet['more_content'].'</span></div>';
-                    endif;
-                $html .= '</div>';
-            $html .= '</div>';
-        endif;
-    endforeach;
-
-    return $html;
+	return $out;
 }
 
-
-function loginplusGetShapes($type = ''){
-
-    $new_shape_array = array(
-
-        // SQUARES
-        'split' => array('type' => 'clip_path','category' => 'square','invert' => 'split_inv'),
-        'split_plus' => array('type' => 'clip_path','category' => 'square','invert' => 'split_minus'),
-
-        // DIAGONALS
-        'corner_tl' => array('type' => 'clip_path','category' => 'diagonals','invert' => 'corner_tr'),
-        'corner_bl' => array('type' => 'clip_path','category' => 'diagonals','invert' => 'corner_br'),
-
-        // CORNERS
-        'semicorner_tl' => array('type' => 'clip_path','category' => 'corners','invert' => 'semicorner_tr'),
-        'semicorner_bl' => array('type' => 'clip_path','category' => 'corners','invert' => 'semicorner_br'),
-
-        // ASC - DESC
-        'diagonal_desc' => array('type' => 'clip_path','category' => 'diagside','invert' => 'diagonal_desc_inv'),
-        'diagonal_asc' => array('type' => 'clip_path','category' => 'diagside','invert' => 'diagonal_asc_inv'),
-
-        // WAVES - NEW
-        'wave-1' => array('type' => 'svg','category' => 'waves','invert' => 'wave-1-inv'),
-        'wave-2' => array('type' => 'svg','category' => 'waves','invert' => 'wave-2-inv'),
-        'wave-3' => array('type' => 'svg','category' => 'waves','invert' => 'wave-3-inv'),
-    );
-
-    $tab_shapes = array(
-        'rectangle' => array('split','split_plus','split_minus','split_inv'),
-        'corner' => array('corner_tl','corner_tr','corner_br','corner_bl'),
-        'semicorner' => array('semicorner_tl','semicorner_tr','semicorner_br','semicorner_bl'),
-        'diagonal' => array('diagonal_desc','diagonal_asc'),
-        'rounded' => array('rounded_bot'),
-        'new' => array('wave-1','wave-2')
-    ); 
-
-    if(!$type): return $tab_shapes;
-    else : return $tab_shapes[$type]; 
-    endif;
+/**
+ * Icon of the setup pages
+ *
+ * @param	string	$key		Key of the icon (see loginplusAdminIcons())
+ * @param	string	$class		CSS class
+ * @return	string				HTML
+ */
+function loginplusIcon($key, $class = 'lpa-i')
+{
+	return '<svg class="'.$class.'" aria-hidden="true"><use href="#lpa-i-'.$key.'"/></svg>';
 }
 
-function loginplusGetShareImages(){
+/**
+ * Number of welcome messages still displayed (no end date, or end date not reached)
+ *
+ * @param	array<int,object>	$messages	Messages (LoginMsg::list_messages())
+ * @return	int							Number of messages
+ */
+function loginplusCountCurrentMsgs($messages)
+{
+	$nb = 0;
+	foreach ($messages as $msg) {
+		if (!loginplusMsgIsEnded($msg)) {
+			$nb++;
+		}
+	}
+	return $nb;
+}
 
-    global $conf, $db;
+/**
+ * Is a welcome message ended (shown at each login until a date that is passed)
+ *
+ * @param	object	$msg	Message (line of llx_loginplus_msg)
+ * @return	bool			True if ended
+ */
+function loginplusMsgIsEnded($msg)
+{
+	return (!empty($msg->force_view) && !empty($msg->date_expiration) && dol_stringtotime($msg->date_expiration) < dol_now());
+}
 
-    $sql = "SELECT rowid, ref, label, share, filepath, filename FROM ".MAIN_DB_PREFIX."ecm_files WHERE share IS NOT NULL AND filepath='ecm/loginplus' AND entity = ".$conf->entity;
+/**
+ * Header of the setup pages: title of the module and tabs (one tab per right of the user)
+ *
+ * @param	string	$activetab	design, maintenance or messages
+ * @return	string				HTML
+ */
+function loginplusAdminHeader($activetab)
+{
+	global $db, $langs, $user;
 
-    $tab_img = array();
+	dol_include_once('/loginplus/core/modules/modLoginPlus.class.php');
+	dol_include_once('/loginplus/class/loginmsg.class.php');
 
-    $results_sql = $db->query($sql);
-    if($results_sql): $nb_images = $db->num_rows($results_sql); $i = 0;
-        while ($i < $nb_images): $img = $db->fetch_object($results_sql);
-            array_push($tab_img, $img);
-            $i++;
-        endwhile;
-    endif;
+	$module = new modLoginPlus($db);
 
-    return $tab_img;
+	$tabs = array();
+	if ($user->hasRight('loginplus', 'configurer')) {
+		$active = getDolGlobalInt('LOGINPLUS_ACTIVELOGINTPL');
+		$tabs['design'] = array(
+			'url' => dol_buildpath('/loginplus/admin/setup.php', 1),
+			'label' => $langs->trans('lpaTabDesign'),
+			'pill' => $active ? $langs->trans('lpaPillActive') : $langs->trans('lpaPillInactive'),
+			'pillclass' => $active ? 'ok' : '',
+		);
+	}
+	if ($user->hasRight('loginplus', 'maintenancemode')) {
+		$maintenance = getDolGlobalInt('LOGINPLUS_ISMAINTENANCE');
+		$tabs['maintenance'] = array(
+			'url' => dol_buildpath('/loginplus/admin/maintenance.php', 1),
+			'label' => $langs->trans('lpaTabMaintenance'),
+			'pill' => $maintenance ? $langs->trans('lpaPillMaintenanceOn') : $langs->trans('lpaPillInactive'),
+			'pillclass' => $maintenance ? 'warn' : '',
+		);
+	}
+	if ($user->hasRight('loginplus', 'gerer_messages')) {
+		$loginmsg = new LoginMsg($db);
+		$nbcurrent = loginplusCountCurrentMsgs($loginmsg->list_messages());
+		$tabs['messages'] = array(
+			'url' => dol_buildpath('/loginplus/admin/msgs.php', 1),
+			'label' => $langs->trans('lpaTabMessages'),
+			'pill' => $langs->trans('lpaPillCurrentMsgs', $nbcurrent),
+			'pillclass' => $nbcurrent ? 'accent' : '',
+		);
+	}
+
+	$out = loginplusAdminIcons();
+	$out .= '<div class="lpa-head">';
+	$out .= '<div class="lpa-title">';
+	$out .= loginplusIcon('userlock', '');
+	$out .= '<h1>'.$langs->trans('Module300316Name').'</h1>';
+	$out .= '<span class="lpa-ver">'.$langs->trans('Version').' '.dol_escape_htmltag($module->version).'</span>';
+	if ($user->admin) {
+		$out .= '<a class="lpa-back" href="'.DOL_URL_ROOT.'/admin/modules.php?restore_lastsearch_values=1">'.$langs->trans('BackToModuleList').'</a>';
+	}
+	$out .= '</div>';
+	$out .= '<nav class="lpa-tabs" aria-label="'.dol_escape_htmltag($langs->trans('Module300316Name')).'">';
+	foreach ($tabs as $key => $tab) {
+		$out .= '<a class="lpa-tab'.($key == $activetab ? ' on' : '').'" href="'.$tab['url'].'"'.($key == $activetab ? ' aria-current="page"' : '').'>';
+		$out .= dol_escape_htmltag($tab['label']).' <span class="lpa-pill '.$tab['pillclass'].'">'.dol_escape_htmltag($tab['pill']).'</span>';
+		$out .= '</a>';
+	}
+	$out .= '</nav>';
+	$out .= '</div>';
+
+	return $out;
+}
+
+/**
+ * Path of a file of the module with its version (date of the file), so the browser loads it again after a change
+ *
+ * @param	string	$path	Path of the file, from the custom directory (ex: /loginplus/js/studio.js)
+ * @return	string			Path with ?v=...
+ */
+function loginplusAsset($path)
+{
+	$file = dol_buildpath($path, 0);
+	return $path.(file_exists($file) ? '?v='.filemtime($file) : '');
 }

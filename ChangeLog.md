@@ -2,9 +2,30 @@
 
 [comment]: <> (TODO)
 [comment]: <> (Meilleure saisie texte + taille & alignement + substitutions)
-[comment]: <> (Masquer formulaire preview si LOGINPLUS_HIDE_ALLFORM = 1)
-[comment]: <> (Afficher bouton externe preview)
-[comment]: <> (Améliorer preview petits écran - smartphone)
+
+### 3.1.0
+* NEW - Nouvelle interface d'administration : une page à trois onglets (Page de connexion, Maintenance, Messages d'accueil) avec l'état de chaque partie
+* NEW - Page de connexion : aperçu en direct de la vraie page (même feuille de styles), écrans Connexion / Mot de passe oublié / Code de vérification / Erreur / Maintenance, tailles ordinateur / tablette / mobile
+* NEW - Clic sur une partie de l'aperçu pour ouvrir ses réglages, un seul enregistrement (Ctrl+S) avec le nombre de réglages modifiés
+* NEW - Réglages exposés : masquer le formulaire (connexion externe uniquement), afficher la version de Dolibarr, aperçu du bouton de connexion externe
+* NEW - Maintenance : confirmation avant activation, aperçu de la page de connexion pendant la maintenance
+* NEW - Messages d'accueil : liste filtrée (en cours, période terminée) avec recherche, édition à côté de la liste, lectures par utilisateur (lus / pas encore lus / affichages), aperçu de la fenêtre
+* NEW - Images au format WebP acceptées
+* NEW - Boîte flottante : placement à gauche, au centre ou à droite de la page (distance avec le bord réglable de 20 à 160 px, de 0 à 160 px pour le panneau fixe)
+* NEW - Édition directe dans l'aperçu : glisser la boîte pour la placer, poignées pour l'espace avec le bord, l'arrondi et la largeur du panneau, textes de l'encart modifiables sur place, image déposée sur le logo, l'encart ou le fond
+* NEW - Couleurs du formulaire simplifiées : fond de la boîte, couleur principale et texte (clair ou foncé automatiquement selon le fond), les autres couleurs en découlent, boutons de connexion externe compris ; détail de chaque couleur repliable, une couleur modifiée à la main n'est plus recalculée (bouton « Recalculer »)
+* NEW - Champs du formulaire encadrés (plus grands, icône dans le champ) ou avec un trait en bas
+* NEW - Formes de fond regroupées par famille, avec leur orientation
+* NEW - Pipette pour prendre une couleur à l'écran (Chrome, Edge)
+* FIX - Panneau fixe collé au bord : pas d'arrondi du côté collé, aucun arrondi s'il est centré
+* FIX - Champs de la page de connexion : seul le trait du bas change de couleur au focus, sans cadre ajouté par le thème
+* FIX - Panneau fixe : la position « Centre » centre bien le panneau
+* FIX - « Libellés au-dessus » : le libellé est bien affiché au-dessus du champ, et non à sa gauche
+* FIX - Feuilles de styles et scripts du module rechargés par le navigateur après une mise à jour (numéro de version dans l'adresse)
+* MAJ - Police Sora embarquée dans le module (licence SIL OFL) : plus d'appel à Google Fonts, ni dans l'administration ni sur la page de connexion
+* FIX - Modification d'un message réservée à son auteur et aux administrateurs (contrôle côté serveur)
+* FIX - Envoi d'image refusé par Dolibarr (antivirus, droits) correctement signalé
+* REMOVE - Anciennes feuilles de styles et images de l'administration, traductions inutilisées
 
 ### 3.0.0
 * MAJ - Compatibilité Dolibarr 24 et 25 (Dolibarr 21 minimum)

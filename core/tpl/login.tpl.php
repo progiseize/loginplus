@@ -140,7 +140,7 @@ if (getDolGlobalInt('MAIN_AUTHENTICATION_OIDC_ON') > 0 && preg_match('/openid_co
 endif;
 
 $arrayofcss = (empty($arrayofcss) || !is_array($arrayofcss)) ? array() : $arrayofcss;
-$arrayofcss[] = '/loginplus/css/newloginplus.css';
+$arrayofcss[] = '/loginplus/css/newloginplus.css?v='.((int) @filemtime(dol_buildpath('/loginplus/css/newloginplus.css', 0)));
 
 top_htmlhead('', $titleofloginpage, 0, 0, $arrayofjs, $arrayofcss, 0, $disablenofollow);
 
